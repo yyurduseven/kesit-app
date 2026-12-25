@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Kesit Demo Editor";
+"CFBundleName" = "Kesit Demo Editor";
+"NSMicrophoneUsageDescription" = "Adds your voice to a demo video when you choose Microphone as the video sound in Kesit’s settings.";
+"Kesit demo recording" = "Kesit demo recording";

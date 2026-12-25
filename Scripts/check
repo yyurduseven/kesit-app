@@ -1,0 +1,32 @@
+#!/bin/bash
+# Every check that opens no window (a second Kesit icon is in the menu bar meanwhile): the unit tests, then the way of a capture into files and the clipboard with
+# a made-up screen (HeadlessCheck.swift), then the drawings of all views in both languages (Scripts/draw), to be looked at
+# by eye. The checks print their results in Turkish: "tamam" is passed, "HATA" is failed.
+#
+#   Scripts/check                # tests, build, checks, drawings
+#   Scripts/check --universal    # with the build for Apple silicon and Intel
+#
+# The build and the tests run side by side, each with build files of its own (SwiftPM lets one wait for the other in a
+# shared folder).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+out=$(mktemp -d "$PWD/build/check.XXXXXX")
+swift test --scratch-path build/test-files > "$out/tests.txt" 2>&1 &
+tests=$!
+trap 'kill $tests 2>/dev/null || true' EXIT
+Scripts/build-app "$@" > "$out/build.txt" 2>&1 || { cat "$out/build.txt"; echo "FAILED: build"; exit 1; }
+tail -1 "$out/build.txt"
+# Kesit never goes online: neither program may even know the usual ways. A link that is clicked opens in the browser.
+nm -u build/Kesit.app/Contents/MacOS/Kesit build/Kesit.app/Contents/Helpers/*.app/Contents/MacOS/* > "$out/symbols.txt"
+network=$(grep -iE 'socket|_connect$|URLSession|NWConn|nw_conn|CFStream|CFHTTP|getaddrinfo|URLRequest' "$out/symbols.txt" || true)
+if [[ -n "$network" ]]; then echo "FAILED: network code in the app: $network"; exit 1; fi
+build/Kesit.app/Contents/MacOS/Kesit -Denetim "$out"
+Scripts/draw
+status=0
+wait $tests || status=$?
+grep -E 'error:|✘|Test run with|OKUMA: harf' "$out/tests.txt" || true
+if (( status )); then echo "FAILED: swift test ($out/tests.txt)"; exit 1; fi
+# What the checks left behind is of no use once they have passed; the drawings stay.
+rm -rf "$out"
+echo "PASSED"

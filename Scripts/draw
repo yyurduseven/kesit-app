@@ -1,0 +1,27 @@
+#!/bin/bash
+# Draws every view of both programs into PNG files, in English and in Turkish, over a made-up desktop and a made-up
+# recording: nothing opens on the screen and nothing on it is read (Snapshots.swift, FilmChecks.swift). The pictures go to
+# build/drawings/en and build/drawings/tr, which git ignores.
+#
+#   Scripts/draw    # with the app in build/; Scripts/build-app makes it
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app="$PWD/build/Kesit.app"
+home=$(mktemp -d "$PWD/build/home.XXXXXX")
+trap 'rm -rf "$home"' EXIT
+mkdir -p "$home/Pictures"
+# Nothing of an earlier version stays among the pictures.
+rm -rf "$PWD/build/drawings"
+draws=()
+for language in en tr; do
+    out="$PWD/build/drawings/$language"
+    mkdir -p "$out/demo"
+    speaks=(-AppleLanguages "($language)" -AppleLocale "$([[ $language == en ]] && echo en_US || echo tr_TR)")
+    # With a home and settings of its own, so that no one's are in the pictures.
+    CFFIXED_USER_HOME="$home" "$app/Contents/MacOS/Kesit" -Cizimler "$out" "${speaks[@]}" -folder "$home/Pictures/Kesit" -filePrefix Kesit -sound off -fullScreenResult both 2> /dev/null &
+    draws+=($!)
+    CFFIXED_USER_HOME="$home" "$app/Contents/Helpers/Kesit Demo Editor.app/Contents/MacOS/KesitTanitim" -Gorunum "$out/demo" "${speaks[@]}" 2> /dev/null &
+    draws+=($!)
+done
+for one in "${draws[@]}"; do wait "$one" || { echo "draw: a program ended with an error" >&2; exit 1; }; done
+for language in en tr; do echo "build/drawings/$language: $(ls "$PWD/build/drawings/$language"/*.png "$PWD/build/drawings/$language"/demo/*.png | wc -l | tr -d ' ') pictures"; done

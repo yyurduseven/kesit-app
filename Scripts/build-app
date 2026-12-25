@@ -1,0 +1,76 @@
+#!/bin/bash
+# Builds build/Kesit.app: a release build with the hardened runtime, signed.
+#
+#   Scripts/build-app                # for this Mac's processor
+#   Scripts/build-app --universal    # for Apple silicon and Intel in one; needs Xcode, not only its command line tools
+#
+# It is signed with the Developer ID of the team in KESIT_TEAM (Kend's, unless given), always the same certificate: macOS
+# ties the Screen Recording permission to the signature, and a changed one would make it ask again. Without that
+# certificate the app is signed for this Mac only ("ad hoc"). It works, but macOS then asks for the permission again after
+# every build.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION=${VERSION:-1.0.0}
+BUILD=${BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}
+# The commit it is built from, with a + when something in it isn't committed.
+COMMIT=$(git rev-parse HEAD 2>/dev/null || echo none)
+if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then COMMIT="$COMMIT+"; fi
+TEAM=${KESIT_TEAM:-L46A3G23GM}
+APP=build/Kesit.app
+arch=()
+case "${1:-}" in
+    --universal) arch=(--arch arm64 --arch x86_64) ;;
+    "") ;;
+    *) echo "build-app: unknown option $1" >&2; exit 2 ;;
+esac
+
+swift build -c release ${arch[@]+"${arch[@]}"}
+products=$(swift build -c release ${arch[@]+"${arch[@]}"} --show-bin-path)
+
+latest=0
+identity="-"
+stamp=--timestamp=none
+for sha in $(security find-identity -v -p codesigning | awk -v team="($TEAM)" '/Developer ID Application/ && index($0, team) { print $2 }'); do
+    end=$(security find-certificate -a -Z -p | awk -v sha="$sha" '
+        /^SHA-1 hash:/ { keep = ($3 == sha) } keep { print } /END CERTIFICATE/ { if (keep) exit }' \
+        | sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+    [[ -z "$end" ]] && continue
+    epoch=$(date -j -f "%b %e %H:%M:%S %Y %Z" "$end" +%s 2>/dev/null || echo 0)
+    if (( epoch > latest )); then latest=$epoch; identity=$sha; stamp=--timestamp; fi
+done
+
+mkdir -p "$(dirname "$APP")"
+staging=$(mktemp -d build/staging.XXXXXX)
+# However it ends, no second Kesit stays behind: macOS would offer each of them for opening demo recordings.
+trap 'rm -rf "$staging"' EXIT
+
+# One bundle: its program, its Info.plist with the version in it, its texts and its icon.
+bundle() {  # bundle folder, program, folder with Info.plist and the texts
+    local contents="$1/Contents" program=$2 from=$3
+    mkdir -p "$contents/MacOS" "$contents/Resources"
+    cp "$products/$program" "$contents/MacOS/$program"
+    strip -S "$contents/MacOS/$program"
+    sed -e "s/\$(VERSION)/$VERSION/" -e "s/\$(BUILD)/$BUILD/" -e "s/\$(COMMIT)/$COMMIT/" "$from/Info.plist" > "$contents/Info.plist"
+    plutil -lint -s "$contents/Info.plist"
+    for language in en tr; do
+        mkdir -p "$contents/Resources/$language.lproj"
+        plutil -lint -s "$from/$language.lproj/InfoPlist.strings"
+        cp "$from/$language.lproj/InfoPlist.strings" "$contents/Resources/$language.lproj/"
+    done
+    cp App/Resources/AppIcon.icns "$contents/Resources/"
+}
+bundle "$staging/Kesit.app" Kesit App
+cp App/Resources/MenuBarIcon.pdf "$staging/Kesit.app/Contents/Resources/"
+# The program for demo videos lies inside; it is signed first, then the whole.
+inner="$staging/Kesit.app/Contents/Helpers/Kesit Demo Editor.app"
+bundle "$inner" KesitTanitim App/Demo
+for one in "$inner" "$staging/Kesit.app"; do
+    codesign --force --options runtime "$stamp" --entitlements App/Kesit.entitlements --sign "$identity" "$one"
+done
+codesign --verify --strict --deep "$staging/Kesit.app"
+
+if [[ -d "$APP" ]]; then mv "$APP" "$staging/before"; fi
+mv "$staging/Kesit.app" "$APP"
+signer=$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+echo "Built $APP ($VERSION ($BUILD), $(lipo -archs "$APP/Contents/MacOS/Kesit")), signed by ${signer:-this Mac only}"

@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "Kesit Tanıtım";
+"CFBundleName" = "Kesit Tanıtım";
+"NSMicrophoneUsageDescription" = "Kesit’in ayarlarında video sesi olarak mikrofonu seçtiğinde, tanıtım videosuna sesini ekler.";
+"Kesit demo recording" = "Kesit tanıtım kaydı";
