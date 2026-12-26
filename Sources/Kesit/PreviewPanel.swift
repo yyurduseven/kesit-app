@@ -1,7 +1,8 @@
 import AppKit
 import KesitCore
 
-/// The small picture at the bottom right after a capture: three seconds, longer with a note under it and while the pointer is on it. A click
+/// The small picture at the bottom right after a capture: three seconds or as long as Settings says, longer with a note under it,
+/// for VoiceOver (Patience.swift) and while the pointer is on it. A click
 /// opens the drawing tools (or plays the video); a drag takes the file to another app; a button in the corner copies the
 /// text in it. Copied text shows its first lines in the same card.
 @MainActor
@@ -21,10 +22,12 @@ final class PreviewPanel {
     private var timer: Timer?
     /// The preview went away without a click.
     private var onGone: (() -> Void)?
-    static let duration: TimeInterval = 3
+    static var duration: TimeInterval { duration(hasNote: false) }
     /// With a note there is more to read.
-    static let durationWithNote: TimeInterval = 9
-    private var time = PreviewPanel.duration
+    static func duration(hasNote: Bool, seconds: Int = AppSettings.previewSeconds, isNeeded: Bool = Patience.isNeeded) -> TimeInterval {
+        Patience.time(max(TimeInterval(seconds), hasNote ? 9 : 0), isNeeded: isNeeded)
+    }
+    private var time: TimeInterval = 0
     var frame: CGRect? { panel?.frame }
     /// Which preview this is: one that comes late must not cover a newer one.
     private(set) var count = 0
@@ -35,7 +38,7 @@ final class PreviewPanel {
         dismiss()
         count += 1
         self.onGone = onGone
-        time = content.note == nil ? Self.duration : Self.durationWithNote
+        time = Self.duration(hasNote: content.note != nil)
         let view = PreviewView(content: content, hasTextButton: onText != nil)
         let panel = NSPanel(contentRect: Geometry.previewFrame(size: view.frame.size, visibleFrame: screen.visibleFrame),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -65,6 +68,7 @@ final class PreviewPanel {
         self.panel = panel
         panel.orderFrontRegardless()
         startTimer()
+        Patience.say([content.title, content.detail, content.note], from: view)
     }
 
     func dismiss() {

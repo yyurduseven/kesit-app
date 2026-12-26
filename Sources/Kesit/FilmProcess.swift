@@ -11,6 +11,14 @@ final class FilmProcess {
         return FileManager.default.fileExists(atPath: place.path) ? place : nil
     }
 
+    /// macOS doesn't look inside an app for others. Until it has opened the editor once, or been told of it, a double click on
+    /// a film finds no app for it, also after each update.
+    static func makeEditorKnown() {
+        guard let app else { return }
+        let status = LSRegisterURL(app as CFURL, false)
+        if status != noErr { Log.app.error("Film editor not registered: \(status)") }
+    }
+
     static func newProject(in folder: URL) -> URL {
         FileNaming.freeURL(in: folder, name: FileNaming.name(for: Date(), prefix: L.filmFile), ext: "kesitfilm")
     }

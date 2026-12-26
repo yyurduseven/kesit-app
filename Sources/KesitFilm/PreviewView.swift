@@ -41,10 +41,26 @@ final class FilmPreviewView: NSView {
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel(T.appName)
+        setAccessibilityLabel(T.preview)
     }
 
     required init?(coder: NSCoder) { nil }
+
+    /// A click plays, or with a zoom chosen says where it looks. VoiceOver can do both without a place to click on.
+    override func accessibilityPerformPress() -> Bool {
+        model.togglePlay()
+        return true
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard model.selectedZoom != nil else { return nil }
+        return [(T.lookLeft, -0.1, 0.0), (T.lookRight, 0.1, 0), (T.lookUp, 0, -0.1), (T.lookDown, 0, 0.1)].map { name, x, y in
+            NSAccessibilityCustomAction(name: name) { [model] in
+                model.look(byX: x, y: y)
+                return true
+            }
+        }
+    }
 
     override var isFlipped: Bool { true }
 

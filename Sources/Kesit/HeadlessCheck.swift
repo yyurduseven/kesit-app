@@ -449,6 +449,11 @@ enum HeadlessCheck {
         _ = settings.make()
         settings.close()
         check(closed == 2, "kapatma düğmesi Ayarlar'ı kapatıyor")
+        // How long the preview stays: as chosen, at least nine seconds with a note, and half a minute for VoiceOver.
+        func stays(_ seconds: Int, note: Bool = false, listens: Bool = false) -> TimeInterval { PreviewPanel.duration(hasNote: note, seconds: seconds, isNeeded: listens) }
+        check([stays(3), stays(10), stays(3, note: true), stays(30, note: true), stays(3, listens: true), Patience.time(12, isNeeded: true)] == [3, 10, 9, 30, 30, 30], "önizleme seçilen süre kadar kalıyor, VoiceOver açıkken en az yarım dakika")
+        func popups(_ view: NSView) -> [NSPopUpButton] { ((view as? NSPopUpButton).map { [$0] } ?? []) + view.subviews.flatMap(popups) }
+        check(popups(SettingsView()).map { $0.accessibilityLabel() ?? "" } == [L.fullAndWindow, L.previewStays, L.videoSound], "Ayarlar'ın seçimleri VoiceOver'da adlarıyla okunuyor")
         // The first launch: nothing is ticked for a new person, and the keys another app has are named. It isn't closed here:
         // that would decide for whoever uses this Mac.
         let clashes = HotKeys.shared.clashes

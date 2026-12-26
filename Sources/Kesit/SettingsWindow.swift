@@ -98,6 +98,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
     private var soundRow: NSGridRow?
     private let result = NSPopUpButton()
     private let sound = NSPopUpButton()
+    private let preview = NSPopUpButton()
     private let login = NSButton(checkboxWithTitle: L.launchAtLogin, target: nil, action: nil)
     private var fields: [ShortcutField] = []
 
@@ -115,6 +116,11 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         sound.addItems(withTitles: [L.soundOff, L.soundSystem, L.soundMicrophone])
         sound.target = self
         sound.action = #selector(soundChanged)
+        preview.addItems(withTitles: AppSettings.previewChoices.map(L.seconds))
+        preview.target = self
+        preview.action = #selector(previewChanged)
+        // Beside its title on the screen; VoiceOver comes to it alone.
+        for (button, name) in [(result, L.fullAndWindow), (sound, L.videoSound), (preview, L.previewStays)] { button.setAccessibilityLabel(name) }
         login.target = self
         login.action = #selector(loginChanged)
 
@@ -133,6 +139,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         prefixNote.textColor = .secondaryLabelColor
         row(L.fileName, prefix, prefixNote)
         row(L.fullAndWindow, result)
+        row(L.previewStays, preview)
         row(L.videoSound, sound)
         soundRow = grid.addRow(with: [NSGridCell.emptyContentView, soundNote])
         row(L.startup, login)
@@ -206,6 +213,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         prefixNote.stringValue = L.fileNameRest
         result.selectItem(at: AppSettings.Result.allCases.firstIndex(of: AppSettings.fullScreenResult) ?? 0)
         sound.selectItem(at: AppSettings.Sound.allCases.firstIndex(of: AppSettings.sound) ?? 0)
+        preview.selectItem(at: AppSettings.previewChoices.firstIndex(of: AppSettings.previewSeconds) ?? 0)
         soundRow?.isHidden = !(AppSettings.sound == .microphone && Recorder.microphoneDenied)
         login.state = AppSettings.launchesAtLogin ? .on : .off
         let allowed = Permissions.screenRecording
@@ -237,6 +245,8 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
     }
 
     @objc private func resultChanged() { AppSettings.fullScreenResult = AppSettings.Result.allCases[result.indexOfSelectedItem] }
+
+    @objc private func previewChanged() { AppSettings.previewSeconds = AppSettings.previewChoices[preview.indexOfSelectedItem] }
 
     @objc private func soundChanged() {
         AppSettings.sound = AppSettings.Sound.allCases[sound.indexOfSelectedItem]

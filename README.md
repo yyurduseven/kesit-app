@@ -11,7 +11,7 @@ A small, free menu bar app for the Mac: screenshots, screen recordings, text fro
 ## What it does
 
 - **Copy or save an area.** The screen freezes, you drag, and the picture is on the clipboard or in your folder. With several displays, each is captured at its own resolution.
-- **Draw on it.** A preview appears in the corner for three seconds. Click it to add arrows, boxes, text, highlights or a blur, or drag it straight into another app. The blur is made of coarse averages with noise on top, so it can't simply be sharpened back.
+- **Draw on it.** A preview appears in the corner for three seconds, or longer if you change it in Settings. Click it to add arrows, boxes, text, highlights or a blur, or drag it straight into another app. The blur is made of coarse averages with noise on top, so it can't simply be sharpened back.
 - **Copy text.** Drag over any text on the screen, in a picture or a video, and it is on the clipboard. QR codes give their link. It reads the languages your Mac is set to, and always English, German and Turkish.
 - **Record the screen**, all of it or an area, without sound, with the Mac's sound or with your microphone. Quiet speech is brought up to a normal level.
 - **Record a demo video.** Kesit follows the pointer and zooms in where you click. In the editor you move the zooms, choose a background and a size, and export for a website, YouTube, Reels or an App Store preview.
@@ -33,6 +33,8 @@ If the folder can't be written to, a capture waits and is saved later by itself.
 | ⌥⌘9 | Record the full screen |
 
 Everything is in the menu too, and every shortcut can be changed in Settings. While drawing, 1 to 6 choose a tool, ⌘Z undoes, ↩ copies, ⌘S saves and ⎋ cancels. If another app already uses a shortcut, Kesit says so.
+
+In the demo editor, space plays and ⌘E adds a zoom. ↑ and ↓ choose a zoom, one of its ends or a trim handle, and ← and → move it, farther with ⇧. ⌥ with the arrow keys moves the spot the chosen zoom looks at, and ⌫ deletes that zoom. Until you choose something with ↑ or ↓, ← and → step through the video frame by frame. VoiceOver reads every part of the timeline, and you can move the parts with it.
 
 ## Install
 

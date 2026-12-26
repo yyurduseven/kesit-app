@@ -43,6 +43,13 @@ enum AppSettings {
         set { defaults.set(newValue.rawValue, forKey: "sound") }
     }
 
+    /// How many seconds the preview stays after a capture.
+    static let previewChoices = [3, 10, 30]
+    static var previewSeconds: Int {
+        get { previewChoices.first { $0 == defaults.integer(forKey: "previewSeconds") } ?? previewChoices[0] }
+        set { defaults.set(newValue, forKey: "previewSeconds") }
+    }
+
     /// The person's shortcuts by action; an action without an entry has its default.
     static func storedShortcut(_ key: String) -> Shortcut?? {
         guard let data = defaults.dictionary(forKey: "shortcuts")?[key] as? Data else { return nil }

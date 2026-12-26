@@ -42,6 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             HeadlessCheck.run(controller: controller, menu: menu, folder: URL(fileURLWithPath: folder, isDirectory: true))
             return
         }
+        begin(controller)
+    }
+
+    /// What the Kesit in the menu bar does and a check of it doesn't: count, take the shortcuts, and look for what was left
+    /// unfinished.
+    private func begin(_ controller: CaptureController) {
         if AppSettings.countsUse { controller.onUse = { AppSettings.usage.count($0, on: $1) } }
         controller.marksRecordings = true
         controller.takeOver(AppSettings.interrupted())
@@ -51,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.app.notice("Ready \(ProcessInfo.processInfo.sinceLaunch * 1000, format: .fixed(precision: 0)) ms after the start; the menu came after \(self.menuCame * 1000, format: .fixed(precision: 0))")
             await controller.recover()
             controller.waiting.begin()
+            FilmProcess.makeEditorKnown()
             // Later, when the Mac has finished starting.
             try? await Task.sleep(for: .seconds(20))
             await TextProcess.readyOnce()

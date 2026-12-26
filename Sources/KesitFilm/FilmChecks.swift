@@ -237,6 +237,17 @@ enum FilmSnapshots {
         model.selected = nil
         if let preset = FilmPreset.all.first(where: { $0.id == "iphone" }) { model.choose(preset) }
         try await editor(model, renderer, to: folder.appendingPathComponent("editor-3-iphone.png"))
+        // Worked with the keys: the end of the first zoom is marked, on a light background; then without any zoom.
+        if let id = model.edit.zooms.first?.id {
+            (model.edit.format != FilmEdit().format ? FilmPreset.all.first { $0.format == FilmEdit().format } : nil).map(model.choose)
+            model.change("arka") { $0.backdrop = BackdropChoice.all[7].backdrop }
+            model.showsChosen = true
+            model.choose(.zoomEnd(id))
+        }
+        try await editor(model, renderer, to: folder.appendingPathComponent("editor-4-klavye.png"))
+        model.change("yok") { $0.zooms = [] }
+        model.choose(.trimStart)
+        try await editor(model, renderer, to: folder.appendingPathComponent("editor-5-yakinlasmasiz.png"))
         // The film itself in every shape, at rest and zoomed in.
         for (name, format, fills) in [("16x9", FilmFormat(width: 1920, height: 1080), false), ("9x16", .init(width: 1080, height: 1920), false), ("9x16-dolu", .init(width: 1080, height: 1920), true), ("1x1", .init(width: 1080, height: 1080), false)] {
             for time in [0.5, 2.6, 5.2] {

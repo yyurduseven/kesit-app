@@ -20,6 +20,11 @@ final class FilmModel {
 
     private(set) var edit: FilmEdit
     var selected: Zoom.ID? { didSet { if selected != oldValue { needsDrawing = true } } }
+    /// The part of the timeline the arrow keys move (TimelineParts.swift), and whether it is marked: only once a key chose it.
+    var chosen = TimelinePart.playhead
+    var showsChosen = false
+    /// No film is cut shorter than this.
+    static let shortestFilm = 0.5
     /// Where the film is, in seconds of the recording.
     private(set) var time = 0.0
     private(set) var isPlaying = false
@@ -106,6 +111,7 @@ final class FilmModel {
         if case .done = saving { saving = .none }
         if case .failed = saving { saving = .none }
         if let selected, !next.zooms.contains(where: { $0.id == selected }) { self.selected = nil }
+        if let id = chosen.zoomID, !next.zooms.contains(where: { $0.id == id }) { chosen = .playhead }
         needsDrawing = true
         hasUnsaved = true
         saveTask?.cancel()

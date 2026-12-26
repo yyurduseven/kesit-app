@@ -13,6 +13,7 @@ public enum FilmApp {
 
         if let path = value("-Kaydet") {
             app.setActivationPolicy(.prohibited)
+            app.delegate = handingOver
             RecordingRun.start(FilmProject(folder: folder(path)), arguments: arguments)
             return app.run()
         }
@@ -44,10 +45,14 @@ public enum FilmApp {
         withExtendedLifetime(delegate) { app.run() }
     }
 
+    /// An application doesn't keep its delegate.
+    @MainActor private static let handingOver = HandingOver()
+
     /// Runs one job without a window and ends.
     @MainActor
     private static func job(_ work: @escaping @MainActor () async throws -> Void) {
         NSApplication.shared.setActivationPolicy(.prohibited)
+        NSApplication.shared.delegate = handingOver
         Task {
             do { try await work() } catch {
                 print("HATA \(error.localizedDescription) \(error)")
@@ -114,8 +119,23 @@ enum RecordingRun {
     private static func say(_ line: String) { try? FileHandle.standardOutput.write(contentsOf: Data((line + "\n").utf8)) }
 }
 
+/// The recorder is the editor's program too, so a film that is double-clicked during a recording may be handed to it. Without
+/// an answer AppKit says in an alert that it can't open such files, and as long as nobody sees and closes that alert, the
+/// recording doesn't end. The film goes on to an editor of its own.
 @MainActor
-final class EditorDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class HandingOver: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        // Otherwise it would come straight back.
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.open(urls, withApplicationAt: Bundle.main.bundleURL, configuration: configuration)
+        // To hand it a file macOS has made an app with an icon in the Dock of it, and brought it to the front.
+        application.setActivationPolicy(.prohibited)
+    }
+}
+
+@MainActor
+final class EditorDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private var window: NSWindow?
     private var model: FilmModel?
     private var asked = false
@@ -182,23 +202,10 @@ final class EditorDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.appearance = NSAppearance(named: .darkAqua)
         window.minSize = CGSize(width: 920, height: 600)
         window.delegate = self
-        window.onKey = { [weak self] in self?.press($0) ?? false }
+        window.onKey = { [weak self] event in self?.model.map { EditorKeys.press(event, in: $0) } ?? false }
         window.center()
         window.setFrameAutosaveName("Tanitim")
         return window
-    }
-
-    /// The keys of the editor itself: space plays, ⌫ deletes the chosen zoom, the arrows step one picture.
-    private func press(_ event: NSEvent) -> Bool {
-        guard let model, event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return false }
-        switch event.keyCode {
-        case 49: model.togglePlay()
-        case 51, 117: model.deleteSelected()
-        case 123: model.pause(); model.seek(to: model.time - 1 / 60)
-        case 124: model.pause(); model.seek(to: model.time + 1 / 60)
-        default: return false
-        }
-        return true
     }
 
     @objc private func openPanel() {
@@ -211,6 +218,16 @@ final class EditorDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func undo() { model?.undo() }
     @objc private func redo() { model?.redo() }
     @objc private func export() { model?.export() }
+    @objc private func addZoom() { model.map { $0.addZoom(at: $0.time) } }
+    @objc private func deleteZoom() { model?.deleteSelected() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(deleteZoom): model?.selected != nil
+        case #selector(undo), #selector(redo), #selector(export), #selector(addZoom): model != nil
+        default: true
+        }
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -266,15 +283,17 @@ final class EditorDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         add(T.appName, [item(T.quit, #selector(NSApplication.terminate(_:)), "q", NSApp)])
         add(T.file, [item(T.open, #selector(openPanel), "o", self), item(T.export, #selector(export), "s", self), item(T.close, #selector(NSWindow.performClose(_:)), "w", nil)])
-        add(T.edit, [item(T.undo, #selector(undo), "z", self), item(T.redo, #selector(redo), "z", self, shift: true)])
+        add(T.edit, [item(T.undo, #selector(undo), "z", self), item(T.redo, #selector(redo), "z", self, shift: true), .separator(),
+                     item(T.addZoom, #selector(addZoom), "e", self), item(T.deleteZoom, #selector(deleteZoom), "", self)])
         return bar
     }
 }
 
-private final class KeyWindow: NSWindow {
+/// The editor's window: its keys come before those of what stands in it.
+final class KeyWindow: NSWindow {
     var onKey: ((NSEvent) -> Bool)?
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, !(firstResponder is NSText), onKey?(event) == true { return }
+        if event.type == .keyDown, EditorKeys.areOurs(in: self, navigates: NSApp.isFullKeyboardAccessEnabled), onKey?(event) == true { return }
         super.sendEvent(event)
     }
 }

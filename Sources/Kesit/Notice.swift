@@ -28,8 +28,9 @@ final class Notice {
         panel.contentView = view
         panel.orderFrontRegardless()
         self.panel = panel
+        Patience.say([title, detail], from: view)
         guard !stays else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: Self.duration, repeats: false) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: Patience.time(Self.duration), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
     }

@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.0.1
+
+- The demo editor's timeline works without a mouse: ↑ and ↓ choose a zoom or a trim handle, ← and → move it, ⌘E adds a zoom.
+- VoiceOver reads the demo editor's backgrounds, sliders and timeline by name, and you can move the zooms and trim handles with it.
+- The timeline's text is larger and easier to read, and the chosen background has a checkmark.
+- Settings → Preview stays for: 3, 10 or 30 seconds. With VoiceOver or Switch Control on, it is always at least 30.
+- Double-clicking a demo recording opens it right after an update too, not only after the next recording.
+- Double-clicking one while another is being recorded no longer keeps that recording from ending.
+
 ## 1.0.0
 
 The first public release.

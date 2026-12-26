@@ -155,6 +155,8 @@ enum L {
     static let resultBoth = w("Save and copy", "Kaydet ve kopyala")
     static let resultCopy = w("Copy only", "Yalnız kopyala")
     static let resultSave = w("Save only", "Yalnız kaydet")
+    static let previewStays = w("Preview stays for", "Önizleme süresi")
+    static func seconds(_ count: Int) -> String { w("\(count) seconds", "\(count) saniye") }
     static let videoSound = w("Video sound", "Video sesi")
     static let soundOff = w("Off", "Kapalı")
     static let soundSystem = w("System audio", "Sistem sesi")
