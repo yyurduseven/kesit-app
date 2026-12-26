@@ -1,5 +1,6 @@
 import AppKit
 import KesitCore
+import KesitLook
 
 /// The menu bar icon and its menu. While a video records, the icon turns into a red clock and one click stops it.
 @MainActor
@@ -120,7 +121,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let text = seconds >= 3600 ? String(format: " %d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
             : String(format: " %d:%02d", seconds / 60, seconds % 60)
         return NSAttributedString(string: text, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.systemRed,
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold), .foregroundColor: Tone.recording,
         ])
     }
 
@@ -152,7 +153,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         if !hasPermission {
             let warning = add(L.needsPermission, #selector(grant), symbol: "exclamationmark.triangle.fill", to: menu)
-            warning.image = warning.image?.withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+            warning.image = warning.image?.withSymbolConfiguration(.init(paletteColors: [Tone.warning]))
             menu.addItem(.separator())
         }
         for action in Action.groups.joined() {
@@ -185,7 +186,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         if waiting > 0 {
             let item = add(L.waiting(waiting), #selector(saveWaiting), symbol: "exclamationmark.triangle.fill", to: menu)
-            item.image = item.image?.withSymbolConfiguration(.init(paletteColors: [.systemOrange]))
+            item.image = item.image?.withSymbolConfiguration(.init(paletteColors: [Tone.warning]))
         }
         add(L.openFolder, #selector(openFolder), symbol: "folder", to: menu)
         menu.addItem(.separator())
@@ -278,12 +279,14 @@ private final class RecentCell: NSView {
         if capture.kind == .video {
             let badge = NSImageView(image: NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: nil) ?? NSImage())
             badge.contentTintColor = .white
+            badge.setAccessibilityElement(false)
             badge.frame = CGRect(x: RecentsView.cell.width / 2 - 9, y: RecentsView.cell.height / 2 - 9, width: 18, height: 18)
             addSubview(badge)
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(capture.file?.deletingPathExtension().lastPathComponent ?? "")
+        // The play sign on it, in a word.
+        setAccessibilityLabel([capture.kind == .video ? L.video : nil, capture.file?.deletingPathExtension().lastPathComponent].compactMap { $0 }.joined(separator: ": "))
         toolTip = capture.file?.lastPathComponent
     }
 

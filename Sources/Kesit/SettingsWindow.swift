@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import KesitCore
+import KesitLook
 
 /// A plain window, whose process becomes the active app with it. A panel that leaves the other app active would spare the
 /// way to the front, and once this was one; but macOS then gave the front back to that app 0.4 seconds after every click, and the
@@ -18,6 +19,20 @@ protocol OwnWindowContent: NSView {
     func refresh()
     func stopRecordingShortcut()
     func willClose()
+}
+
+extension OwnWindowContent {
+    /// As tall as what stands in it now, its title bar where it is. By itself a window grows with a new line but keeps the
+    /// room when the line has gone.
+    func fitWindow() {
+        guard let window, window.contentView === self else { return }
+        layoutSubtreeIfNeeded()
+        let size = fittingSize
+        guard size != frame.size else { return }
+        let corner = CGPoint(x: window.frame.minX, y: window.frame.maxY)
+        window.setContentSize(size)
+        window.setFrameTopLeftPoint(corner)
+    }
 }
 
 /// The Settings window, or the welcome, in plain AppKit. It runs in a process of its own that ends with it
@@ -136,7 +151,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         prefix.delegate = self
         prefix.widthAnchor.constraint(equalToConstant: 130).isActive = true
         prefix.setAccessibilityLabel(L.fileName)
-        prefixNote.textColor = .secondaryLabelColor
+        prefixNote.textColor = Tone.quiet
         row(L.fileName, prefix, prefixNote)
         row(L.fullAndWindow, result)
         row(L.previewStays, preview)
@@ -184,7 +199,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         let words = L.about(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
         let link = NSButton(title: words.link, target: self, action: #selector(openSource))
         link.isBordered = false
-        link.attributedTitle = NSAttributedString(string: words.link, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue])
+        link.attributedTitle = NSAttributedString(string: words.link, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Tone.link, .underlineStyle: NSUnderlineStyle.single.rawValue])
         link.setAccessibilityRole(.link)
         link.toolTip = Links.source.absoluteString
         let line = NSStackView(views: [Self.note(words.words), link])
@@ -198,7 +213,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
     static func note(_ text: String) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: 11)
-        label.textColor = .secondaryLabelColor
+        label.textColor = Tone.quiet
         label.isSelectable = false
         label.preferredMaxLayoutWidth = 310
         label.widthAnchor.constraint(lessThanOrEqualToConstant: 310).isActive = true
@@ -218,9 +233,10 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         login.state = AppSettings.launchesAtLogin ? .on : .off
         let allowed = Permissions.screenRecording
         permissionLabel.stringValue = allowed ? L.permissionOn : L.permissionOff
-        permissionLabel.textColor = allowed ? .labelColor : .systemOrange
+        permissionLabel.textColor = allowed ? .labelColor : Tone.warning
         permissionButton.isHidden = allowed
         fields.forEach { $0.refresh() }
+        fitWindow()
     }
 
     func stopRecordingShortcut() { fields.forEach { $0.stop() } }
@@ -272,6 +288,10 @@ final class ShortcutField: NSButton {
     let note = SettingsView.note("")
     private let onChange: () -> Void
     private var monitor: Any?
+    /// The person has just finished with it here: the next refresh, which knows of trouble with the new keys, says how it is now.
+    private var isNew = false
+    /// The checks make no sound.
+    static var beep: () -> Void = { NSSound.beep() }
 
     init(action: Action, onChange: @escaping () -> Void) {
         shortcutAction = action
@@ -289,29 +309,46 @@ final class ShortcutField: NSButton {
 
     func refresh() {
         guard monitor == nil else { return }
-        title = HotKeys.shared.shortcut(for: shortcutAction).map(HotKeys.display) ?? L.none
-        setAccessibilityLabel("\(shortcutAction.name): \(title)")
-        show(HotKeys.shared.clashes[shortcutAction])
+        let shortcut = HotKeys.shared.shortcut(for: shortcutAction), clash = HotKeys.shared.clashes[shortcutAction]
+        title = shortcut.map(HotKeys.display) ?? L.none
+        show(clash)
+        // What VoiceOver reads on it: what it is for, its keys in words and the trouble that is written below.
+        let words = ["\(shortcutAction.name): \(shortcut.map(HotKeys.spoken) ?? L.none)", clash.map(Self.trouble)].compactMap { $0 }
+        setAccessibilityLabel(words.joined(separator: ". "))
+        guard isNew else { return }
+        isNew = false
+        // Two rows with the same keys: the trouble may be written below the other one.
+        let twin = clash == nil && shortcut != nil && Action.allCases.contains { $0 != shortcutAction && HotKeys.shared.clashes[$0] == .here && HotKeys.shared.shortcut(for: $0) == shortcut }
+        Patience.say(words + [twin ? L.takenHere : nil])
     }
 
-    func show(_ clash: HotKeys.Clash?) {
-        note.isHidden = clash == nil
+    func show(_ clash: HotKeys.Clash?) { write(clash.map(Self.trouble)) }
+
+    private static func trouble(_ clash: HotKeys.Clash) -> String {
         switch clash {
-        case .otherApp: note.stringValue = "⚠︎ " + L.takenByApp
-        case .system: note.stringValue = "⚠︎ " + L.takenBySystem
-        case .here: note.stringValue = "⚠︎ " + L.takenHere
-        case nil: note.stringValue = ""
+        case .otherApp: L.takenByApp
+        case .system: L.takenBySystem
+        case .here: L.takenHere
         }
-        note.textColor = .systemOrange
     }
+
+    private func write(_ trouble: String?) {
+        note.isHidden = trouble == nil
+        note.stringValue = trouble.map { "⚠︎ " + $0 } ?? ""
+        note.textColor = Tone.warning
+    }
+
+    /// Field, its column, the grid.
+    private var settings: SettingsView? { superview?.superview?.superview as? SettingsView }
 
     @objc private func clicked() {
-        guard monitor == nil else {
-            stop()
-            return
-        }
-        (superview?.superview?.superview as? SettingsView)?.stopRecordingShortcut()
+        guard monitor == nil else { return finish() }
+        settings?.stopRecordingShortcut()
         title = L.pressKeys
+        write(nil)
+        settings?.fitWindow()
+        setAccessibilityLabel("\(shortcutAction.name): \(L.pressKeys)")
+        Patience.say([L.pressKeysSpoken])
         HotKeys.shared.suspend()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.pressed(event)
@@ -319,24 +356,35 @@ final class ShortcutField: NSButton {
         }
     }
 
-    private func pressed(_ event: NSEvent) {
+    func pressed(_ event: NSEvent) {
+        // A space held a moment too long on the field starts it, and its repeats are no new keys.
+        guard !event.isARepeat else { return }
         let modifiers = HotKeys.carbonModifiers(event.modifierFlags)
         switch Int(event.keyCode) {
-        case kVK_Escape where modifiers == 0: stop()
+        case kVK_Escape where modifiers == 0: finish()
         case kVK_Delete where modifiers == 0, kVK_ForwardDelete where modifiers == 0:
             HotKeys.shared.setShortcut(nil, for: shortcutAction)
-            stop()
+            finish()
         default:
             let candidate = Shortcut(keyCode: UInt32(event.keyCode), modifiers: modifiers)
             guard candidate.isValid else {
-                NSSound.beep()
-                return
+                Self.beep()
+                write(L.needsModifier)
+                settings?.fitWindow()
+                return Patience.say([L.needsModifierSpoken])
             }
             HotKeys.shared.setShortcut(candidate, for: shortcutAction)
-            stop()
+            finish()
         }
     }
 
+    /// The person is done here. The menu bar app answers with the clashes of the new keys, and that refresh says them.
+    private func finish() {
+        stop()
+        isNew = true
+    }
+
+    /// Also when they go elsewhere, and then there is nothing to say.
     func stop() {
         guard let monitor else { return }
         NSEvent.removeMonitor(monitor)

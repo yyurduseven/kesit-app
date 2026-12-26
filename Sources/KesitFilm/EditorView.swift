@@ -1,4 +1,5 @@
 import AppKit
+import KesitLook
 import KesitWords
 import SwiftUI
 import UniformTypeIdentifiers

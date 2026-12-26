@@ -28,7 +28,7 @@ final class Notice {
         panel.contentView = view
         panel.orderFrontRegardless()
         self.panel = panel
-        Patience.say([title, detail], from: view)
+        Patience.say([title, detail])
         guard !stays else { return }
         timer = Timer.scheduledTimer(withTimeInterval: Patience.time(Self.duration), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
@@ -75,6 +75,8 @@ final class NoticeView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel("\(title). \(detail)")
+        // Its label says both texts already.
+        setAccessibilityChildren([])
     }
 
     required init?(coder: NSCoder) { nil }

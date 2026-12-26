@@ -73,6 +73,17 @@ enum Snapshots {
         full.canvas.tool = .blur
         save(full, "09-cizim-tam-ekran", backdrop: NSColor(patternImage: NSImage(cgImage: desktop, size: size)))
         save(ToolbarView(), "10-cubuk", backdrop: .systemTeal)
+        // Worked with the keys: a ring around the button that has them, here beside a chosen tool on a Mac whose color is yellow.
+        let keyed = ToolbarView()
+        BarButton.accent = .systemYellow
+        keyed.show(tool: .pen, canUndo: true)
+        BarButton.accent = .controlAccentColor
+        _ = keyed.stops[3].becomeFirstResponder()
+        save(keyed, "36-cubuk-klavye", backdrop: .systemTeal)
+        let chosen = ToolbarView()
+        chosen.show(tool: .pen, canUndo: false)
+        _ = chosen.stops[2].becomeFirstResponder()
+        save(chosen, "37-cubuk-klavye-secili", backdrop: .systemTeal)
 
         // A long text begun near the right edge, and what the drawing says when the disk is full.
         let written = EditorView(size: size, image: part, scale: 2, origin: CGPoint(x: 180, y: 220))
@@ -90,12 +101,15 @@ enum Snapshots {
         }
         // Every shortcut taken, and no permission for the microphone: Settings at its fullest.
         for action in Action.allCases { HotKeys.shared.clashes[action] = action == .window ? .system : .otherApp }
-        let full2 = SettingsView()
-        full2.setFrameSize(full2.fittingSize)
-        save(full2, "32-ayarlar-cakisma", backdrop: .windowBackgroundColor)
+        for dark in [false, true] {
+            let settings = SettingsView()
+            settings.setFrameSize(settings.fittingSize)
+            save(settings, dark ? "38-ayarlar-cakisma-koyu" : "32-ayarlar-cakisma", dark: dark, backdrop: .windowBackgroundColor)
+        }
         HotKeys.shared.clashes = [:]
         // The welcome: new, asked, allowed, and with keys another app has.
-        for (name, isAllowed, wasAsked, dark) in [("33-karsilama", false, false, false), ("34-karsilama-soruldu", false, true, false), ("35-karsilama-izinli", true, true, true)] {
+        for (name, isAllowed, wasAsked, dark) in [("33-karsilama", false, false, false), ("34-karsilama-soruldu", false, true, false), ("35-karsilama-izinli", true, true, true),
+                                                    ("39-karsilama-izinli-acik", true, true, false)] {
             HotKeys.shared.clashes = wasAsked && !isAllowed ? [.areaCopy: .otherApp, .window: .system] : [:]
             let welcome = WelcomeView()
             welcome.show(isAllowed: isAllowed, wasAsked: wasAsked)

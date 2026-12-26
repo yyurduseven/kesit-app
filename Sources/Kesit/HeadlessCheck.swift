@@ -172,6 +172,7 @@ enum HeadlessCheck {
             print(String(format: "not    bütün bunlardan sonra bellek %.1f MB", Double(Memory.footprint) / 1_048_576))
             // Last: its controls live in a process of their own otherwise, and would count here.
             settingsChecks()
+            AccessChecks.run()
             AppSettings.usage.finish()
             check((try? Data(contentsOf: AppSettings.usage.url)) == counted, "sınama kullanıcının kullanım sayısına karışmıyor")
             controller.pasteboard.releaseGlobally()
@@ -531,7 +532,7 @@ enum HeadlessCheck {
         window.contentView = nil
     }
 
-    private static func check(_ ok: Bool, _ what: String) {
+    static func check(_ ok: Bool, _ what: String) {
         if !ok { failures += 1 }
         print((ok ? "tamam  " : "HATA   ") + what)
         fflush(stdout)

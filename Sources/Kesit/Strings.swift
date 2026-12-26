@@ -98,6 +98,10 @@ enum L {
         case .blur: w("Blur", "Bulanıklaştır")
         }
     }
+    /// The bar and the picture under it, for VoiceOver.
+    static let drawingTools = w("Drawing tools", "Çizim araçları")
+    static let drawingPicture = w("Your capture", "Çizim yaptığın görüntü")
+    static let video = "Video"
     static let undo = w("Undo", "Geri Al")
     static let copy = w("Copy", "Kopyala")
     static let save = w("Save", "Kaydet")
@@ -172,6 +176,10 @@ enum L {
     static let shortcuts = w("Shortcuts", "Kısayollar")
     static let shortcutsHelp = w("Click a shortcut, then press the new keys. ⌫ removes it, ⎋ cancels.", "Değiştirmek için tıklayıp yeni tuşlara bas. ⌫ kısayolu kaldırır, ⎋ vazgeçer.")
     static let pressKeys = w("Press the keys…", "Tuşlara bas…")
+    /// The same with the way out, to be heard.
+    static let pressKeysSpoken = w("Press the new keys. Delete removes the shortcut, Escape cancels.", "Yeni tuşlara bas. Sil tuşu kısayolu kaldırır, Escape tuşu vazgeçer.")
+    static let needsModifier = w("Include ⌘, ⌥ or ⌃", "⌘, ⌥ ya da ⌃ ile birlikte bas")
+    static let needsModifierSpoken = w("Include Command, Option or Control","Komut, Option ya da Kontrol ile birlikte bas")
     static let none = w("None", "Yok")
     static let takenByApp = w("Used by another app", "Başka bir uygulama kullanıyor")
     static let takenBySystem = w("Used by macOS", "macOS bu kısayolu kullanıyor")

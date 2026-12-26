@@ -12,6 +12,8 @@ let package = Package(
     targets: [
         // Which language the app speaks. The texts themselves stand where they are used.
         .target(name: "KesitWords"),
+        // The colors small writing is readable in, and how that is measured. Used by both programs.
+        .target(name: "KesitLook"),
         // Geometry, drawing, file names and the recents list: no AppKit and no ScreenCaptureKit, so it is testable
         // without a screen.
         .target(name: "KesitCore", dependencies: ["KesitWords"]),
@@ -22,14 +24,15 @@ let package = Package(
         .target(name: "KesitVideo"),
         .executableTarget(
             name: "Kesit",
-            dependencies: ["KesitCore", "KesitText", "KesitVideo", "KesitWords"],
+            dependencies: ["KesitCore", "KesitLook", "KesitText", "KesitVideo", "KesitWords"],
             linkerSettings: [.linkedFramework("Carbon")]
         ),
         // Demo videos: recording with the pointer's way, zooms, editor and export. It knows nothing of Kesit, which starts
         // its program and passes arguments.
-        .target(name: "KesitFilm", dependencies: ["KesitVideo", "KesitWords"]),
+        .target(name: "KesitFilm", dependencies: ["KesitLook", "KesitVideo", "KesitWords"]),
         .executableTarget(name: "KesitTanitim", dependencies: ["KesitFilm"]),
-        .testTarget(name: "KesitFilmTests", dependencies: ["KesitFilm"]),
+        .testTarget(name: "KesitLookTests", dependencies: ["KesitLook"]),
+        .testTarget(name: "KesitFilmTests", dependencies: ["KesitFilm", "KesitLook"]),
         .testTarget(name: "KesitVideoTests", dependencies: ["KesitVideo"]),
         .testTarget(name: "KesitCoreTests", dependencies: ["KesitCore", "KesitWords"]),
         .testTarget(name: "KesitTextTests", dependencies: ["KesitText", "KesitCore"]),

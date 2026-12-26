@@ -1,10 +1,11 @@
 import AppKit
 import CoreText
 import KesitCore
+import KesitLook
 
 /// Drawing on a capture, over the screen itself: the screen darkens, the picture stands where it was taken, and one
-/// small bar holds the tools. ↩ copies, ⌘S saves, ⎋ leaves everything as it was. It runs in a process of its own that ends
-/// with the drawing (WindowProcess.swift).
+/// small bar holds the tools. ↩ copies, ⌘S saves, ⎋ leaves everything as it was, and ⇥ goes along the bar. It runs in a
+/// process of its own that ends with the drawing (WindowProcess.swift).
 @MainActor
 final class Editor {
     enum Ending { case copy, save, cancel }
@@ -100,7 +101,7 @@ final class EditorView: NSView {
         guard toolbar == nil else { return }
         let bar = ToolbarView()
         bar.setFrameOrigin(layoutFor(bar.frame.size).toolbar.origin)
-        bar.onTool = { [weak self] in self?.canvas.tool = $0 }
+        bar.onTool = { [weak self] in self?.choose($0) }
         bar.onUndo = { [weak self] in self?.canvas.undo() }
         bar.onEnd = { [weak self] in self?.onEnd?($0) }
         addSubview(bar)
@@ -128,6 +129,9 @@ final class EditorView: NSView {
     }
 
     private func refresh() {
+        // A button that can't be pressed any more gives the keys back to the picture. The next one along is Copy, and a space
+        // pressed once too often would end the drawing.
+        if !canvas.canUndo, let button = window?.firstResponder as? BarButton, button === toolbar?.undo { window?.makeFirstResponder(canvas) }
         toolbar?.show(tool: canvas.tool, canUndo: canvas.canUndo)
         onChange?()
     }
@@ -155,9 +159,26 @@ final class EditorView: NSView {
         switch event.keyCode {
         case 36, 76: onEnd?(.copy)
         case 53: onEnd?(.cancel)
+        case 48: moveFocus(by: event.modifierFlags.contains(.shift) ? -1 : 1)
         default:
-            if let number = event.charactersIgnoringModifiers.flatMap(Int.init), let tool = Tool(rawValue: number - 1) { canvas.tool = tool }
+            if let number = event.charactersIgnoringModifiers.flatMap(Int.init), let tool = Tool(rawValue: number - 1) {
+                choose(tool)
+            }
         }
+    }
+
+    /// On the screen the bar shows which it is; VoiceOver is told.
+    private func choose(_ tool: Tool) {
+        canvas.tool = tool
+        Patience.say([L.tool(tool)])
+    }
+
+    /// ⇥ goes from the picture along the bar and back to the picture, ⇧⇥ the other way, whether or not the Mac's keyboard
+    /// navigation is on: nothing else in this window could want the key.
+    private func moveFocus(by step: Int) {
+        guard let window, let toolbar else { return }
+        let stops = [canvas] + toolbar.stops, now = stops.firstIndex { $0 === window.firstResponder } ?? 0
+        window.makeFirstResponder(stops[(now + step + stops.count) % stops.count])
     }
 
     /// A click beside the picture finishes the text being written.
@@ -192,7 +213,7 @@ final class CanvasView: NSView, NSTextViewDelegate {
         layer?.borderColor = CGColor(gray: 1, alpha: 0.35)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel(L.appName)
+        setAccessibilityLabel(L.drawingPicture)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -371,18 +392,26 @@ final class ToolbarView: NSView {
     var onUndo: (() -> Void)?
     var onEnd: ((Editor.Ending) -> Void)?
     private var tools: [Tool: BarButton] = [:]
-    private var undo: BarButton?
+    private(set) var undo: BarButton?
+    private let ring = FocusRing()
+    static let ground = NSColor(white: 0.13, alpha: 0.98)
+
+    /// Where ⇥ stops, from left to right: every button that can be pressed now.
+    var stops: [NSView] { subviews.filter { ($0 as? BarButton)?.isEnabled == true } }
 
     init() {
         super.init(frame: .zero)
+        // Dark whatever the Mac is set to, and so are the colors on it.
+        appearance = NSAppearance(named: .darkAqua)
         wantsLayer = true
-        layer?.backgroundColor = CGColor(gray: 0.13, alpha: 0.98)
+        layer?.backgroundColor = Self.ground.cgColor
         layer?.cornerRadius = 12
         layer?.borderWidth = 1
         layer?.borderColor = CGColor(gray: 1, alpha: 0.16)
         var x: CGFloat = 6
         func add(_ button: BarButton) {
             button.setFrameOrigin(CGPoint(x: x, y: 6))
+            button.onFocus = { [weak self, weak button] isFocused in self?.ring.surround(isFocused ? button : nil) }
             addSubview(button)
             x += button.frame.width + 2
         }
@@ -395,6 +424,9 @@ final class ToolbarView: NSView {
         }
         for tool in Tool.allCases {
             let button = BarButton(symbol: Self.symbol(tool), name: L.tool(tool), key: "\(tool.rawValue + 1)") { [weak self] in self?.onTool?(tool) }
+            // One of them is always on; VoiceOver says which.
+            button.setAccessibilityRole(.radioButton)
+            button.isChosen = false
             tools[tool] = button
             add(button)
         }
@@ -407,6 +439,10 @@ final class ToolbarView: NSView {
         add(BarButton(symbol: "square.and.arrow.down", name: L.save, key: "⌘S", title: L.save) { [weak self] in self?.onEnd?(.save) })
         add(BarButton(symbol: "xmark", name: L.cancel, key: "⎋") { [weak self] in self?.onEnd?(.cancel) })
         setFrameSize(CGSize(width: x + 4, height: Self.height))
+        addSubview(ring)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.toolbar)
+        setAccessibilityLabel(L.drawingTools)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -460,13 +496,50 @@ enum BarSymbols {
     static func load() { _ = drawn }
 }
 
-/// A flat button for the dark bar: a symbol, or a symbol with its name.
+/// Where the keys go in the bar: a white line around the button, on the bar's dark ground, so it is seen beside every color
+/// a chosen tool can have.
+private final class FocusRing: NSView {
+    static let width: CGFloat = 2
+
+    init() {
+        super.init(frame: .zero)
+        isHidden = true
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func surround(_ button: NSView?) {
+        isHidden = button == nil
+        if let button { frame = button.frame.insetBy(dx: -Self.width, dy: -Self.width) }
+        needsDisplay = true
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: Self.width / 2, dy: Self.width / 2), xRadius: BarButton.corner + 1, yRadius: BarButton.corner + 1)
+        path.lineWidth = Self.width
+        NSColor.white.setStroke()
+        path.stroke()
+    }
+}
+
+/// A flat button for the dark bar: a symbol, or a symbol with its name. Space or ↩ presses the one that has the keys.
 final class BarButton: NSButton {
+    static let corner: CGFloat = 7
+    /// The color of what is chosen, which the person sets for their Mac; the drawings try others.
+    static var accent = NSColor.controlAccentColor
     private let run: () -> Void
+    fileprivate var onFocus: ((Bool) -> Void)?
     var isChosen = false {
         didSet {
-            layer?.backgroundColor = isChosen ? NSColor.controlAccentColor.cgColor : nil
-            setAccessibilityValue(isChosen)
+            var ground: NSColor?
+            if isChosen { NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance { ground = Self.accent.usingColorSpace(.sRGB) } }
+            layer?.backgroundColor = ground?.cgColor
+            // White on a yellow or green Mac could hardly be seen.
+            contentTintColor = ground.map { Contrast.ink(on: $0, needs: Contrast.mark) } ?? .white
+            setAccessibilityValue(isChosen ? 1 : 0)
         }
     }
 
@@ -479,7 +552,8 @@ final class BarButton: NSButton {
         super.init(frame: CGRect(x: 0, y: 0, width: 34, height: 32))
         isBordered = false
         wantsLayer = true
-        layer?.cornerRadius = 7
+        layer?.cornerRadius = Self.corner
+        focusRingType = .none
         image = Self.picture(symbol, name)
         contentTintColor = .white
         imagePosition = title == nil ? .imageOnly : .imageLeading
@@ -500,8 +574,28 @@ final class BarButton: NSButton {
 
     required init?(coder: NSCoder) { nil }
 
-    override var acceptsFirstResponder: Bool { false }
+    /// A click only presses it: the keys stay with the picture, and no ring comes up for a hand on the mouse.
+    override var acceptsFirstResponder: Bool { isEnabled && NSApp.currentEvent?.type != .leftMouseDown }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        onFocus?(true)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        onFocus?(false)
+        return true
+    }
+
+    /// ↩ too: elsewhere in the drawing it copies and closes, which nobody who has gone to a button means. A key held down
+    /// presses once.
+    override func keyDown(with event: NSEvent) {
+        guard [36, 49, 76].contains(event.keyCode), event.modifierFlags.intersection([.command, .option, .control]).isEmpty else { return super.keyDown(with: event) }
+        if !event.isARepeat { performClick(nil) }
+    }
 
     private static func picture(_ symbol: String, _ name: String) -> NSImage? {
         guard let drawn = BarSymbols.drawn[symbol] else { return NSImage(systemSymbolName: symbol, accessibilityDescription: name) }

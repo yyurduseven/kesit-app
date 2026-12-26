@@ -1,23 +1,23 @@
 import AppKit
 
 /// How well one color is told from another, as WCAG counts it: 1 is not at all, 21 is black on white. Text needs 4.5, a mark 3.
-enum Contrast {
-    static let text = 4.5, mark = 3.0
+public enum Contrast {
+    public static let text = 4.5, mark = 3.0
 
-    static func ratio(_ one: NSColor, _ other: NSColor) -> Double {
+    public static func ratio(_ one: NSColor, _ other: NSColor) -> Double {
         let pair = [luminance(one), luminance(other)].sorted()
         return (pair[1] + 0.05) / (pair[0] + 0.05)
     }
 
     /// What is seen where a color that lets some light through lies over another.
-    static func over(_ top: NSColor, _ ground: NSColor) -> NSColor {
+    public static func over(_ top: NSColor, _ ground: NSColor) -> NSColor {
         let (a, b) = (parts(top), parts(ground))
         func mix(_ x: Double, _ y: Double) -> Double { x * a.alpha + y * (1 - a.alpha) }
         return NSColor(srgbRed: mix(a.red, b.red), green: mix(a.green, b.green), blue: mix(a.blue, b.blue), alpha: 1)
     }
 
     /// White where that is enough, or black: a person may have chosen yellow as their Mac's color. One of the two always is.
-    static func ink(on ground: NSColor, needs: Double = text) -> NSColor { ratio(.white, ground) >= needs ? .white : .black }
+    public static func ink(on ground: NSColor, needs: Double = text) -> NSColor { ratio(.white, ground) >= needs ? .white : .black }
 
     private static func parts(_ color: NSColor) -> (red: Double, green: Double, blue: Double, alpha: Double) {
         guard let color = color.usingColorSpace(.sRGB) else { return (0, 0, 0, 1) }

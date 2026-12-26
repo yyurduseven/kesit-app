@@ -1,5 +1,6 @@
 import AppKit
 import KesitCore
+import KesitLook
 
 /// What a new person sees once, after the first launch: where Kesit is, why it asks for the screen and what happens if they
 /// say no, whether it should start with the Mac, and the shortcuts, with those another app has already. Nothing is decided
@@ -16,6 +17,7 @@ final class WelcomeView: NSView, OwnWindowContent {
     /// Whether a new process of Kesit may see the screen; one that runs already may not have noticed.
     private var isAllowed = Permissions.screenRecording
     private var wasAsked = false
+    private var isLooking = false
 
     static let width: CGFloat = 420
 
@@ -84,18 +86,21 @@ final class WelcomeView: NSView, OwnWindowContent {
         // Allowed, but this Kesit was started before that and doesn't see it.
         let needsRestart = isAllowed && !Permissions.screenRecording && self.isAllowed
         state.stringValue = isAllowed && !needsRestart ? "✓ " + L.welcomeAllowed : ""
-        state.textColor = .systemGreen
+        state.textColor = Tone.good
         allow.isHidden = isAllowed && !needsRestart
         allow.title = needsRestart ? L.relaunch : L.welcomeAllow
         hint.stringValue = wasAsked ? L.welcomePermissionAsked : L.welcomePermissionNo
         hint.isHidden = isAllowed
         for (action, field) in keys {
-            field.stringValue = HotKeys.shared.shortcut(for: action).map(HotKeys.display) ?? "–"
-            field.textColor = HotKeys.shared.clashes[action] == nil ? .labelColor : .systemOrange
+            let shortcut = HotKeys.shared.shortcut(for: action)
+            field.stringValue = shortcut.map(HotKeys.display) ?? "–"
+            field.setAccessibilityLabel(shortcut.map(HotKeys.spoken) ?? L.none)
+            field.textColor = HotKeys.shared.clashes[action] == nil ? .labelColor : Tone.warning
         }
         let taken = keys.filter { HotKeys.shared.clashes[$0.action] != nil }.map(\.field.stringValue)
         shortcutsHint.stringValue = taken.isEmpty ? L.welcomeShortcutsDetail : L.welcomeClash(taken.joined(separator: " "))
-        shortcutsHint.textColor = taken.isEmpty ? .secondaryLabelColor : .systemOrange
+        shortcutsHint.textColor = taken.isEmpty ? Tone.quiet : Tone.warning
+        fitWindow()
     }
 
     func stopRecordingShortcut() {}
@@ -109,10 +114,15 @@ final class WelcomeView: NSView, OwnWindowContent {
     }
 
     private func look() {
-        guard !isAllowed, wasAsked else { return }
+        // On a busy Mac an answer takes longer than the two seconds to the next question.
+        guard !isAllowed, wasAsked, !isLooking else { return }
+        isLooking = true
         Task {
             isAllowed = await Permissions.newProcessIsAllowed()
+            isLooking = false
             refresh()
+            // The person is in System Settings then, and hears here that it has arrived.
+            if isAllowed { Patience.say([L.welcomePermission, state.stringValue.isEmpty ? allow.title : L.welcomeAllowed]) }
         }
     }
 
@@ -150,7 +160,7 @@ final class WelcomeView: NSView, OwnWindowContent {
     private static func text(_ text: String, size: CGFloat, width: CGFloat = width) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: size)
-        label.textColor = .secondaryLabelColor
+        label.textColor = Tone.quiet
         label.isSelectable = false
         label.preferredMaxLayoutWidth = width
         label.widthAnchor.constraint(equalToConstant: width).isActive = true

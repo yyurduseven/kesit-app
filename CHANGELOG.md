@@ -1,5 +1,14 @@
 # Release notes
 
+## 1.0.2
+
+- Small text in Settings and the welcome window is easier to read. In light mode, the orange warnings, the green "Allowed" and the gray explanations were too pale.
+- The drawing toolbar works from the keyboard: ⇥ moves along it, and space or ↩ presses the button with the ring.
+- With a yellow, orange or green accent color, you can now see which drawing tool is chosen.
+- VoiceOver finds the preview's Copy text button, says which drawing tool is chosen, and reads shortcuts in words.
+- When you set a shortcut in Settings, VoiceOver says when to press the keys and whether another app already uses them. If the shortcut needs ⌘, ⌥ or ⌃, Kesit now says so.
+- Settings shrinks back after a warning under a shortcut has gone.
+
 ## 1.0.1
 
 - The demo editor's timeline works without a mouse: ↑ and ↓ choose a zoom or a trim handle, ← and → move it, ⌘E adds a zoom.

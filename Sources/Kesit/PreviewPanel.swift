@@ -68,7 +68,7 @@ final class PreviewPanel {
         self.panel = panel
         panel.orderFrontRegardless()
         startTimer()
-        Patience.say([content.title, content.detail, content.note], from: view)
+        Patience.say([content.title, content.detail, content.note])
     }
 
     func dismiss() {
@@ -182,12 +182,34 @@ final class PreviewView: NSView, NSDraggingSource {
             addSubview(button)
             textButton = button
         }
+        // For VoiceOver two buttons side by side: one inside another can't be reached by itself.
+        face.frame = bounds
+        face.onPress = { [weak self] in self?.onClick?() }
+        face.setAccessibilityLabel([content.title + ".", content.detail + ".", content.note].compactMap { $0 }.joined(separator: " "))
+        face.setAccessibilityValue(content.text)
+        addSubview(face, positioned: .below, relativeTo: textButton)
         setAccessibilityElement(true)
-        setAccessibilityRole(.button)
-        setAccessibilityLabel([content.title + ".", content.detail + ".", content.note].compactMap { $0 }.joined(separator: " "))
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(L.appName)
+        setAccessibilityChildren([face, textButton].compactMap { $0 })
     }
 
     required init?(coder: NSCoder) { nil }
+
+    private let face = CardFace()
+
+    /// What VoiceOver finds under the pointer or a finger on the trackpad.
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        // AppKit asks on the main thread, which the compiler isn't told.
+        MainActor.assumeIsolated { Found(element: element(at: point)) }.element
+    }
+
+    private struct Found: @unchecked Sendable { let element: NSView }
+
+    private func element(at point: NSPoint) -> NSView {
+        guard let window, let textButton else { return face }
+        return textButton.frame.contains(convert(window.convertPoint(fromScreen: point), from: nil)) ? textButton : face
+    }
 
     private static func label(_ text: String, _ font: NSFont, _ brightness: CGFloat) -> NSTextField {
         let label = NSTextField(labelWithString: text)
@@ -195,11 +217,6 @@ final class PreviewView: NSView, NSDraggingSource {
         label.textColor = NSColor(white: 1, alpha: brightness)
         label.lineBreakMode = .byTruncatingTail
         return label
-    }
-
-    override func accessibilityPerformPress() -> Bool {
-        onClick?()
-        return true
     }
 
     override func updateTrackingAreas() {
@@ -256,6 +273,26 @@ final class PreviewView: NSView, NSDraggingSource {
     }
 }
 
+/// The card without its corner button, as VoiceOver meets it: what a click on it does. The pointer never does: clicks and
+/// drags are the card's own.
+private final class CardFace: NSView {
+    var onPress: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func accessibilityPerformPress() -> Bool {
+        onPress?()
+        return onPress != nil
+    }
+}
+
 /// The small button in the preview's corner.
 private final class CardButton: NSView {
     var onHover: ((Bool) -> Void)?
@@ -270,6 +307,7 @@ private final class CardButton: NSView {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: name)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
         let icon = NSImageView(image: image ?? NSImage())
         icon.contentTintColor = .white
+        icon.setAccessibilityElement(false)
         icon.frame = CGRect(x: 0, y: 0, width: 26, height: 26)
         addSubview(icon)
         setAccessibilityElement(true)

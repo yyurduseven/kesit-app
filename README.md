@@ -32,7 +32,7 @@ If the folder can't be written to, a capture waits and is saved later by itself.
 | ⌥⌘0 | Record an area |
 | ⌥⌘9 | Record the full screen |
 
-Everything is in the menu too, and every shortcut can be changed in Settings. While drawing, 1 to 6 choose a tool, ⌘Z undoes, ↩ copies, ⌘S saves and ⎋ cancels. If another app already uses a shortcut, Kesit says so.
+Everything is in the menu too, and every shortcut can be changed in Settings. While drawing, 1 to 6 choose a tool, ⌘Z undoes, ↩ copies, ⌘S saves and ⎋ cancels. ⇥ moves along the toolbar, and space or ↩ then presses the button with the ring around it. If another app already uses a shortcut, Kesit says so.
 
 In the demo editor, space plays and ⌘E adds a zoom. ↑ and ↓ choose a zoom, one of its ends or a trim handle, and ← and → move it, farther with ⇧. ⌥ with the arrow keys moves the spot the chosen zoom looks at, and ⌫ deletes that zoom. Until you choose something with ↑ or ↓, ← and → step through the video frame by frame. VoiceOver reads every part of the timeline, and you can move the parts with it.
 
@@ -86,6 +86,7 @@ Without Kend's certificate the app is signed for your Mac only, and macOS asks f
 - `Sources/KesitVideo`: what a recording still needs afterwards: loudness, and the last picture until the end.
 - `Sources/KesitFilm`: demo videos: recorder, zooms, editor and export. `Sources/KesitTanitim` is its program.
 - `Sources/KesitWords`: English or Turkish, by the language of the Mac.
+- `Sources/KesitLook`: the colors small text is readable in, and how that is measured.
 
 `Scripts/check` also runs the app's own checks (`HeadlessCheck.swift`), which print in Turkish: "tamam" means passed, "HATA" failed.
 

@@ -11,10 +11,16 @@ enum Patience {
 
     static func time(_ usual: TimeInterval, isNeeded: Bool = Patience.isNeeded) -> TimeInterval { isNeeded ? max(usual, least) : usual }
 
-    /// Says it to whoever listens: these windows take no focus, so VoiceOver doesn't come by them.
-    static func say(_ words: [String?], from view: NSView) {
+    /// Says it to whoever listens: a window that takes no focus, which VoiceOver doesn't come by, or something that has changed
+    /// where VoiceOver already is.
+    static func say(_ words: [String?]) {
+        let words = words.compactMap { $0 }.joined(separator: ". ")
+        onSay?(words)
         guard NSWorkspace.shared.isVoiceOverEnabled else { return }
-        NSAccessibility.post(element: view, notification: .announcementRequested,
-                             userInfo: [.announcement: words.compactMap { $0 }.joined(separator: ". "), .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        // From the app and not from a view: so NSAccessibilityConstants.h wants it.
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
+
+    /// The check hears it here, with VoiceOver off.
+    static var onSay: ((String) -> Void)?
 }

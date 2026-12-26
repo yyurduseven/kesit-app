@@ -167,8 +167,13 @@ final class HotKeys {
 
     /// The shortcut as text, with the letters of the keyboard layout in use. A Turkish keyboard has an I and an İ, whatever
     /// language Kesit speaks.
-    static func display(_ shortcut: Shortcut) -> String {
-        shortcut.display(keyName: character(for: shortcut.keyCode)?.uppercased(with: Locale(identifier: hasTurkishKeyboard ? "tr" : "en")))
+    static func display(_ shortcut: Shortcut) -> String { shortcut.display(keyName: keyName(shortcut)) }
+
+    /// In words, for VoiceOver.
+    static func spoken(_ shortcut: Shortcut) -> String { shortcut.spoken(keyName: keyName(shortcut)) }
+
+    private static func keyName(_ shortcut: Shortcut) -> String? {
+        character(for: shortcut.keyCode)?.uppercased(with: Locale(identifier: hasTurkishKeyboard ? "tr" : "en"))
     }
 
     private static var hasTurkishKeyboard: Bool {

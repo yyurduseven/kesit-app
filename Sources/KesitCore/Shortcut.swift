@@ -38,6 +38,29 @@ public struct Shortcut: Codable, Equatable, Hashable, Sendable {
         modifierSymbols + (Self.fixedNames[keyCode] ?? keyName ?? Self.ansiNames[keyCode] ?? "#\(keyCode)")
     }
 
+    /// The same to be heard, in words: "Option Command 5".
+    public func spoken(keyName: String? = nil) -> String {
+        let held = [(Self.control, Words.pick("Control", "Kontrol")), (Self.option, "Option"), (Self.shift, "Shift"), (Self.command, Words.pick("Command", "Komut"))]
+        let key = Self.spokenNames[keyCode] ?? Self.fixedNames[keyCode] ?? keyName ?? Self.ansiNames[keyCode] ?? "\(keyCode)"
+        return (held.filter { modifiers & $0.0 != 0 }.map(\.1) + [Self.spokenSigns[key] ?? key]).joined(separator: " ")
+    }
+
+    /// A lone comma is heard as a pause.
+    static let spokenSigns: [String: String] = [
+        ",": Words.pick("Comma", "Virgül"), ".": Words.pick("Period", "Nokta"), ";": Words.pick("Semicolon", "Noktalı Virgül"), ":": Words.pick("Colon", "İki Nokta"),
+        "'": Words.pick("Apostrophe", "Kesme İşareti"), "\"": Words.pick("Quote", "Tırnak"), "`": Words.pick("Grave Accent", "Ters Kesme İşareti"),
+        "-": Words.pick("Minus", "Eksi"), "+": Words.pick("Plus", "Artı"), "=": Words.pick("Equals", "Eşittir"), "*": Words.pick("Asterisk", "Yıldız"),
+        "/": Words.pick("Slash", "Eğik Çizgi"), "\\": Words.pick("Backslash", "Ters Eğik Çizgi"), "<": Words.pick("Less Than", "Küçüktür"), "#": Words.pick("Number Sign", "Kare"),
+        "[": Words.pick("Left Bracket", "Sol Köşeli Ayraç"), "]": Words.pick("Right Bracket", "Sağ Köşeli Ayraç"),
+    ]
+
+    /// The keys that `fixedNames` gives a sign, as they are called.
+    static let spokenNames: [UInt32: String] = [
+        36: "Return", 48: Words.pick("Tab", "Sekme"), 51: Words.pick("Delete", "Sil"), 53: "Escape", 76: "Enter", 117: Words.pick("Forward Delete", "İleri Sil"),
+        115: "Home", 119: "End", 116: "Page Up", 121: "Page Down",
+        123: Words.pick("Left Arrow", "Sol Ok"), 124: Words.pick("Right Arrow", "Sağ Ok"), 125: Words.pick("Down Arrow", "Aşağı Ok"), 126: Words.pick("Up Arrow", "Yukarı Ok"),
+    ]
+
     /// How a menu names a key without a letter of its own: AppKit's characters for the function keys and the arrows.
     public var menuKey: String? { Self.menuKeys[keyCode].flatMap(UnicodeScalar.init).map { String(Character($0)) } }
 

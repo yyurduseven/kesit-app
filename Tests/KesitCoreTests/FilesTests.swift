@@ -245,6 +245,9 @@ import Testing
         #expect(Shortcut(keyCode: 96, modifiers: 0).isValid)
         // The Turkish layout prints ı where the ANSI one prints I.
         #expect(Shortcut(keyCode: 34, modifiers: Shortcut.command).display(keyName: "I") == "⌘I")
+        // In words, for VoiceOver: no key is left as a sign.
+        #expect(area.spoken() == "Option Command 5" && Shortcut(keyCode: 34, modifiers: Shortcut.control | Shortcut.shift).spoken(keyName: "I") == "Control Shift I")
+        for code in Array(Shortcut.fixedNames.keys) + Array(Shortcut.ansiNames.keys) { #expect(Shortcut(keyCode: code, modifiers: 0).spoken().allSatisfy { $0.isLetter || $0.isNumber || $0 == " " }, "\(code)") }
     }
 
     /// F5 worked as a shortcut but the menu showed nothing beside its item.
