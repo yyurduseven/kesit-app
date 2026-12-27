@@ -268,8 +268,13 @@ final class CaptureEngine {
 struct ListedWindow: Equatable, PickableWindow {
     let id: CGWindowID
     let appName: String
+    /// What the window calls itself; often nothing.
+    let title: String
     /// In AppKit's screen coordinates.
     let frame: CGRect
+
+    /// The app and, for one of several, the window: "Safari: Garden plan".
+    var name: String { title.isEmpty || title == appName ? appName : "\(appName): \(title.count > 48 ? title.prefix(47) + "…" : title[...])" }
 
     /// The self-test picks one of its own windows; nobody else can.
     @MainActor static var testWindow: CGWindowID?
@@ -287,7 +292,7 @@ struct ListedWindow: Equatable, PickableWindow {
                   let dictionary = info[kCGWindowBounds as String] as? NSDictionary,
                   let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
                   bounds.width >= 40, bounds.height >= 40 else { return nil }
-            return ListedWindow(id: id, appName: info[kCGWindowOwnerName as String] as? String ?? "",
+            return ListedWindow(id: id, appName: info[kCGWindowOwnerName as String] as? String ?? "", title: info[kCGWindowName as String] as? String ?? "",
                                 frame: CGRect(x: bounds.minX, y: mainHeight - bounds.maxY, width: bounds.width, height: bounds.height))
         }
     }

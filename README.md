@@ -10,7 +10,7 @@ A small, free menu bar app for the Mac: screenshots, screen recordings, text fro
 
 ## What it does
 
-- **Copy or save an area.** The screen freezes, you drag, and the picture is on the clipboard or in your folder. With several displays, each is captured at its own resolution.
+- **Copy or save an area.** The screen freezes, you drag, and the picture is on the clipboard or in your folder. With several displays, each is captured at its own resolution. A magnifier beside the pointer shows the exact pixel where the picture ends; release with ⇧ held to adjust the area with the arrow keys, one pixel at a time.
 - **Draw on it.** A preview appears in the corner for three seconds, or longer if you change it in Settings. Click it to add arrows, boxes, text, highlights or a blur, or drag it straight into another app. The blur is made of coarse averages with noise on top, so it can't simply be sharpened back.
 - **Copy text.** Drag over any text on the screen, in a picture or a video, and it is on the clipboard. QR codes give their link. It reads the languages your Mac is set to, and always English, German and Turkish.
 - **Record the screen**, all of it or an area, without sound, with the Mac's sound or with your microphone. Quiet speech is brought up to a normal level.
@@ -32,7 +32,14 @@ If the folder can't be written to, a capture waits and is saved later by itself.
 | ⌥⌘0 | Record an area |
 | ⌥⌘9 | Record the full screen |
 
-Everything is in the menu too, and every shortcut can be changed in Settings. While drawing, 1 to 6 choose a tool, ⌘Z undoes, ↩ copies, ⌘S saves and ⎋ cancels. ⇥ moves along the toolbar, and space or ↩ then presses the button with the ring around it. If another app already uses a shortcut, Kesit says so.
+Everything is in the menu too, and every shortcut can be changed in Settings. If another app already uses a shortcut, Kesit says so.
+
+### Without a mouse
+
+- **Choosing an area:** the arrow keys move a crosshair by one pixel, with ⇧ by 10 and with ⌥ by 100. Space sets the first corner, the arrow keys then size the area, and ↩ captures it. Each arrow key moves one edge, which the magnifier names; space again takes hold of the other corner and its two edges. ⇥ goes to the next display, ⎋ cancels.
+- **Choosing a window:** ⇥ and ⇧⇥ go through the windows, front to back, and ↩ captures the one that is lit.
+- **The last capture:** Draw on Last Capture in the menu opens it for drawing; after a video, the same place says Open Last Video.
+- **Drawing:** 1 to 6 choose a tool, and space puts its mark in the middle of the picture. The arrow keys move it, with ⇧ farther, and with ⌥ they resize it; an arrow keeps its tip in place. ↩ leaves it there and ⎋ removes it. Text is typed first and moved then. Only the pen needs a mouse or trackpad. ⌘Z undoes, ⇥ moves along the toolbar, and space or ↩ presses the button with the ring around it. With no mark in hand, ↩ copies and closes, ⌘S saves, and ⎋ cancels.
 
 In the demo editor, space plays and ⌘E adds a zoom. ↑ and ↓ choose a zoom, one of its ends or a trim handle, and ← and → move it, farther with ⇧. ⌥ with the arrow keys moves the spot the chosen zoom looks at, and ⌫ deletes that zoom. Until you choose something with ↑ or ↓, ← and → step through the video frame by frame. VoiceOver reads every part of the timeline, and you can move the parts with it.
 

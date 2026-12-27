@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onClosed = { [weak controller] in controller?.waiting.tryAgain() }
         welcome.onSettings = { [weak self] in self?.settings.show() }
         menu.onRecent = { [weak controller] in controller?.copyAgain($0) }
+        menu.onOpenRecent = { [weak controller] in controller?.openRecent($0) }
         // -Denetim <folder>: checks what needs no window (Scripts/check).
         if let folder = UserDefaults.standard.string(forKey: "Denetim") {
             HeadlessCheck.run(controller: controller, menu: menu, folder: URL(fileURLWithPath: folder, isDirectory: true))

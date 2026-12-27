@@ -82,22 +82,22 @@ final class HotKeys {
 
     func start(_ handler: @escaping (Action, Double) -> Void) {
         self.handler = handler
-        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let types = [kEventHotKeyPressed, kEventHotKeyReleased].map { EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0)) }
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var id = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &id)
-            let way = event.map { max(0, GetCurrentEventTime() - GetEventTime($0)) * 1000 } ?? 0
+            let way = event.map { max(0, GetCurrentEventTime() - GetEventTime($0)) * 1000 } ?? 0, isDown = event.map(GetEventKind) == UInt32(kEventHotKeyPressed)
             // Carbon calls on the main thread.
             MainActor.assumeIsolated {
                 if id.id == HotKeys.escapeID {
-                    HotKeys.shared.onEscape?()
-                } else if let action = Action(rawValue: id.id) {
+                    HotKeys.shared.escape(isDown: isDown)
+                } else if isDown, let action = Action(rawValue: id.id) {
                     HotKeys.shared.handler?(action, way)
                 }
             }
             return noErr
-        }, 1, &type, nil, &eventHandler)
+        }, types.count, types, nil, &eventHandler)
         registerAll()
     }
 
@@ -146,10 +146,20 @@ final class HotKeys {
         if handler != nil, escape == nil {
             RegisterEventHotKey(UInt32(kVK_Escape), 0, EventHotKeyID(signature: Self.signature, id: Self.escapeID),
                                 GetApplicationEventTarget(), 0, &escape)
-        } else if handler == nil, let escape {
-            UnregisterEventHotKey(escape)
-            self.escape = nil
-        }
+        } else if handler == nil, !escapeIsDown { letEscapeGo() }
+    }
+
+    /// Held down, Escape is Kesit's until it comes up: its repeats would go to the app in front, and could close what is there.
+    private var escapeIsDown = false
+
+    private func escape(isDown: Bool) {
+        escapeIsDown = isDown
+        if isDown { onEscape?() } else if onEscape == nil { letEscapeGo() }
+    }
+
+    private func letEscapeGo() {
+        if let escape { UnregisterEventHotKey(escape) }
+        escape = nil
     }
 
     /// The shortcuts turned on in System Settings → Keyboard → Keyboard Shortcuts; macOS acts on these first.

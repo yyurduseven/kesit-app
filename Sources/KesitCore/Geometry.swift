@@ -7,6 +7,20 @@ public enum Geometry {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
 
+    /// On a display's own pixel grid, and inside it.
+    public static func snapped(_ point: CGPoint, in size: CGSize, scale: CGFloat) -> CGPoint {
+        CGPoint(x: clamp((point.x * scale).rounded() / scale, 0, size.width), y: clamp((point.y * scale).rounded() / scale, 0, size.height))
+    }
+
+    /// The same place, or a pixel nearer to the corner in each direction where the area between them would have an odd side.
+    public static func evened(_ point: CGPoint, from corner: CGPoint, scale: CGFloat) -> CGPoint {
+        func even(_ at: CGFloat, _ from: CGFloat) -> CGFloat {
+            let pixels = Int(((at - from) * scale).rounded())
+            return pixels % 2 == 0 ? at : from + CGFloat(pixels - pixels.signum()) / scale
+        }
+        return CGPoint(x: even(point.x, corner.x), y: even(point.y, corner.y))
+    }
+
     /// The whole pixels of an image that a selection covers. The scale comes from the image itself (its pixels against
     /// the view's points), so it is right on every display, whatever factor the display uses.
     public static func pixelRect(_ rect: CGRect, viewSize: CGSize, imageWidth: Int, imageHeight: Int) -> CGRect {
@@ -27,6 +41,20 @@ public enum Geometry {
         if y < bounds.minY + 4 { y = pointer.y + gap }
         return CGPoint(x: clamp(x, bounds.minX + 4, max(bounds.minX + 4, bounds.maxX - size.width - 4)),
                        y: clamp(y, bounds.minY + 4, max(bounds.minY + 4, bounds.maxY - size.height - 4)))
+    }
+
+    /// Beside a place that has to stay in sight: to its lower right or, when an area reaches from `corner` to it, on the area's
+    /// outer side. Where the screen ends it goes to the other side, in each direction by itself.
+    public static func beside(_ point: CGPoint, size: CGSize, bounds: CGRect, from corner: CGPoint? = nil, gap: CGFloat = 18) -> CGPoint {
+        func place(_ at: CGFloat, _ length: CGFloat, _ low: CGFloat, _ high: CGFloat, prefersHigh: Bool) -> CGFloat {
+            let above = at + gap, below = at - gap - length, fitsAbove = above + length <= high - 4, fitsBelow = below >= low + 4
+            if prefersHigh ? fitsAbove : !fitsBelow && fitsAbove { return above }
+            if fitsBelow { return below }
+            // Neither: a screen that small doesn't exist, but nothing may be drawn outside of it.
+            return clamp(high - at > at - low ? above : below, low + 4, max(low + 4, high - 4 - length))
+        }
+        return CGPoint(x: place(point.x, size.width, bounds.minX, bounds.maxX, prefersHigh: corner.map { $0.x <= point.x } ?? true),
+                       y: place(point.y, size.height, bounds.minY, bounds.maxY, prefersHigh: corner.map { $0.y < point.y } ?? false))
     }
 
     /// The preview's picture, fitted into a box; small captures keep their own size.
@@ -52,8 +80,9 @@ public enum Geometry {
     /// The picture stays where it was captured when it can, so drawing happens "on the screen"; a picture too large for
     /// that shrinks to leave room for the toolbar. The toolbar sits under the picture, or over it when there is no room.
     public static func editorLayout(imageSize: CGSize, origin: CGPoint?, screen: CGSize, toolbar: CGSize) -> EditorLayout {
-        let margin: CGFloat = 24, gap: CGFloat = 12
-        let room = CGSize(width: screen.width - 2 * margin, height: screen.height - 2 * margin - toolbar.height - gap)
+        // Under the toolbar there is room for one line of words.
+        let margin: CGFloat = 24, foot: CGFloat = 44, gap: CGFloat = 12
+        let room = CGSize(width: screen.width - 2 * margin, height: screen.height - margin - foot - toolbar.height - gap)
         let fit = min(1, room.width / max(imageSize.width, 1), room.height / max(imageSize.height, 1))
         let size = CGSize(width: imageSize.width * fit, height: imageSize.height * fit)
         var frame: CGRect
@@ -63,7 +92,7 @@ public enum Geometry {
             frame.origin.y = clamp(frame.minY, 0, screen.height - size.height)
         } else {
             frame = CGRect(x: ((screen.width - size.width) / 2).rounded(),
-                           y: ((screen.height - size.height + toolbar.height + gap) / 2).rounded(), width: size.width, height: size.height)
+                           y: ((screen.height - size.height + toolbar.height + gap + foot - margin) / 2).rounded(), width: size.width, height: size.height)
         }
         var bar = CGRect(x: (frame.midX - toolbar.width / 2).rounded(), y: frame.minY - gap - toolbar.height,
                          width: toolbar.width, height: toolbar.height)

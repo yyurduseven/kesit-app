@@ -4,31 +4,45 @@ import KesitCore
 import KesitLook
 
 /// A part of the headless check: Kesit without a mouse, without eyes, and for eyes that need more contrast. Nothing is shown
-/// and VoiceOver stays off; what it would be told is read here instead (Patience.onSay).
+/// and VoiceOver stays off; what it would be told is read here instead (Patience.onSay). Choosing and drawing with the keys are
+/// in KeyChecks.swift.
 @MainActor
 enum AccessChecks {
-    private static var heard: [String] = []
+    static var heard: [String] = []
 
-    static func run() {
+    static func run(controller: CaptureController, menu: StatusMenu, folder: URL) {
         Patience.onSay = { heard.append($0) }
         cards()
         bar()
+        placing()
+        area()
+        magnifier()
+        magnifierSwitch()
+        screens()
+        windows()
+        lastCapture(controller, menu, folder)
         shortcuts()
         writing()
         Patience.onSay = nil
     }
 
-    private static func check(_ ok: Bool, _ what: String) { HeadlessCheck.check(ok, what) }
+    static func check(_ ok: Bool, _ what: String) { HeadlessCheck.check(ok, what) }
 
-    private static func window(_ view: NSView) -> NSWindow {
+    static func window(_ view: NSView) -> NSWindow {
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = view
         return window
     }
 
-    private static func key(_ code: Int, _ text: String = "", _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false) -> NSEvent? {
-        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text,
+    /// A key as a person presses it: down for who has the keys, and up for who has them then. A repeat comes while it is held.
+    static func press(_ code: Int, _ text: String = "", _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false, to who: () -> NSResponder?) {
+        if let down = key(code, text, flags, repeats: repeats) { who()?.keyDown(with: down) }
+        if !repeats, let up = key(code, text, flags, isUp: true) { who()?.keyUp(with: up) }
+    }
+
+    static func key(_ code: Int, _ text: String = "", _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false, isUp: Bool = false) -> NSEvent? {
+        NSEvent.keyEvent(with: isUp ? .keyUp : .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: text, charactersIgnoringModifiers: text,
                          isARepeat: repeats, keyCode: UInt16(code))
     }
 
@@ -62,7 +76,7 @@ enum AccessChecks {
         var ended: [Editor.Ending] = []
         view.onEnd = { ended.append($0) }
         window.makeFirstResponder(canvas)
-        func press(_ code: Int, _ text: String = "", _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false) { if let event = key(code, text, flags, repeats: repeats) { window.firstResponder?.keyDown(with: event) } }
+        func press(_ code: Int, _ text: String = "", _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false) { AccessChecks.press(code, text, flags, repeats: repeats) { window.firstResponder } }
         func focused() -> String { (window.firstResponder as? BarButton)?.accessibilityLabel() ?? (window.firstResponder === canvas ? "-" : "?") }
         let tools = Tool.allCases.map(L.tool)
         var way: [String] = []
@@ -85,7 +99,12 @@ enum AccessChecks {
         check(canvas.tool == .pen && ended.isEmpty, "↩ düğmeye basıyor, çizimi kapatmıyor")
         heard = []
         press(kVK_ANSI_4, "4")
-        check(canvas.tool == .text && heard == [L.tool(.text)], "sayı tuşları çubukta da araç seçiyor ve seçilen söyleniyor")
+        check(canvas.tool == .text && heard == [L.tool(.text)] && focused() == "-", "sayı tuşları çubukta da araç seçiyor, seçilen söyleniyor, odak resme dönüyor")
+        press(kVK_Tab, "\t")
+        press(kVK_RightArrow)
+        let along = focused()
+        press(kVK_LeftArrow)
+        check(along == tools[1] && focused() == tools[0], "← ve → çubukta gezdiriyor")
 
         canvas.add([.box(CGRect(x: 10, y: 10, width: 80, height: 60)), .box(CGRect(x: 60, y: 90, width: 80, height: 60))])
         while focused() != L.undo, focused() != "-" { press(kVK_Tab, "\t") }
@@ -94,9 +113,13 @@ enum AccessChecks {
         press(kVK_Space, " ")
         check(first == (1, L.undo) && canvas.markCount == 0 && focused() == "-" && ring?.isHidden == true, "geri alacak bir şey kalmayınca odak resme dönüyor")
         press(kVK_Space, " ")
-        check(ended.isEmpty, "fazladan basılan boşluk çizimi bitirmiyor")
+        check(ended.isEmpty && canvas.isWriting, "fazladan basılan boşluk çizimi bitirmiyor, aracı kullanıyor")
+        canvas.commitText()
         press(kVK_Tab, "\t", .shift)
         press(kVK_Tab, "\t", .shift)
+        if let down = key(kVK_Return, "\r") { window.firstResponder?.keyDown(with: down) }
+        press(kVK_Return, "\r", repeats: true)
+        check(ended.isEmpty, "düğme basılıyken bir şey olmuyor, kalanı alttaki uygulamaya gitmesin")
         press(kVK_Space, " ")
         check(ended == [.save], "çubuktan kaydediliyor")
         press(kVK_Escape, "\u{1B}")

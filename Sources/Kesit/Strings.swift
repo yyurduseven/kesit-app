@@ -22,6 +22,8 @@ enum L {
     static let filmFile = w("Kesit Demo", "Kesit Tanıtım")
     static let recents = w("Recent Captures: click to copy", "Son Çekimler: tıkla kopyala")
     static let noRecents = w("No Recent Captures", "Son Çekimler: henüz yok")
+    static let drawOnLast = w("Draw on Last Capture", "Son Çekimin Üstüne Çiz")
+    static let openLastVideo = w("Open Last Video", "Son Videoyu Aç")
     static let openFolder = w("Open Folder", "Klasörü Aç")
     static let settings = w("Settings…", "Ayarlar…")
     static let quit = w("Quit Kesit", "Kesit'ten Çık")
@@ -36,6 +38,43 @@ enum L {
     static let hintFilm = w("Demo video: drag over an area, or click for the full screen", "Tanıtım videosu: alanı sürükle, bütün ekran için tıkla")
     static let hintWindow = w("Click a window", "Pencereye tıkla")
     static func pixels(_ width: Int, _ height: Int) -> String { "\(width) × \(height)" }
+
+    // The magnifier, and an area that stays open
+    /// Pixels from the left and from the top.
+    static func place(_ x: Int, _ y: Int) -> String { "X \(x)  Y \(y)" }
+    static func edge(_ edge: Aim.Edge) -> String {
+        switch edge {
+        case .left: w("Left edge", "Sol kenar")
+        case .right: w("Right edge", "Sağ kenar")
+        case .top: w("Top edge", "Üst kenar")
+        case .bottom: w("Bottom edge", "Alt kenar")
+        }
+    }
+    static let releaseToAdjust = w("Release with ⇧ to adjust", "⇧ ile bırak: ince ayar")
+    static let adjust = w("Arrow keys: adjust · Space: other corner · ↩: done", "Ok tuşları: ayarla · Boşluk: öteki köşe · ↩: tamam")
+    static let staysOpen = w("The area stays open. The arrow keys move its edges by one pixel, Space takes the other corner, Return finishes",
+                             "Alan açık duruyor. Ok tuşları kenarını birer piksel taşır, boşluk tuşu öteki köşeyi ele alır, Return bitirir")
+
+    // Selecting with the keys: beside the crosshair, and what VoiceOver says
+    static func aim(orAll: Bool) -> String {
+        orAll ? w("Space: first corner · ↩: full screen", "Boşluk: ilk köşe · ↩: bütün ekran") : w("Space: first corner", "Boşluk: ilk köşe")
+    }
+    static let grow = w("Arrow keys: make it larger", "Ok tuşları: alanı büyüt")
+    /// ↩ takes what stands before it: a size, or a window.
+    static func takes(_ what: String) -> String { "\(what) · ↩" }
+    static func aimSpoken(orAll: Bool) -> String {
+        w("Or move the crosshair with the arrow keys, farther with Shift or Option. Space sets the first corner, Return finishes" + (orAll ? ", or takes the full screen without a corner." : "."),
+          "Ya da artı işaretini ok tuşlarıyla taşı; Shift ya da Option ile daha uzağa gider. Boşluk tuşu ilk köşeyi koyar, Return bitirir" + (orAll ? "; köşe yoksa bütün ekranı alır." : "."))
+    }
+    static let windowsSpoken = w("Or go through the windows with Tab and capture one with Return", "Ya da Sekme tuşuyla pencereleri gez, Return ile çek")
+    static func placeSpoken(_ left: Int, _ top: Int) -> String { w("\(left) from the left, \(top) from the top", "Soldan \(left), üstten \(top)") }
+    static func pixelsSpoken(_ width: Int, _ height: Int) -> String { w("\(width) by \(height) pixels", "Genişlik \(width), yükseklik \(height) piksel") }
+    static let firstCorner = w("First corner set. The arrow keys make the area larger", "İlk köşe kondu. Ok tuşları alanı büyütür")
+    static let otherCorner = w("The arrow keys move the other corner now", "Ok tuşları şimdi öteki köşeyi taşıyor")
+    static let noArea = w("There is no area yet. Space sets the first corner, then the arrow keys make it larger", "Henüz alan yok. Boşluk tuşu ilk köşeyi koyar, ok tuşları alanı büyütür")
+    static func screenSpoken(_ number: Int, of count: Int) -> String { w("Screen \(number) of \(count)", "Ekran \(number), toplam \(count)") }
+    static func windowSpoken(_ name: String, _ number: Int, of count: Int) -> String { w("\(name), window \(number) of \(count)", "\(name), pencere \(number), toplam \(count)") }
+    static let noWindows = w("There is no window to capture", "Çekilecek pencere yok")
 
     // Preview
     static let copied = w("Copied", "Kopyalandı")
@@ -102,6 +141,33 @@ enum L {
     static let drawingTools = w("Drawing tools", "Çizim araçları")
     static let drawingPicture = w("Your capture", "Çizim yaptığın görüntü")
     static let video = "Video"
+
+    // Drawing with the keys: the line under the bar, and what VoiceOver says
+    static func place(_ tool: Tool) -> String {
+        switch tool {
+        case .text: w("Space: start typing", "Boşluk: yazmaya başla")
+        case .pen: w("The pen needs a mouse or trackpad. 1 to 6 choose another tool.", "Kalem için fare ya da izleme dörtgeni gerekir. 1-6 başka araç seçer.")
+        default: w("Space: put it in the middle", "Boşluk: ortaya yerleştir")
+        }
+    }
+    static func hold(_ tool: Tool) -> String {
+        tool == .text ? w("Arrow keys: move, ⇧ farther · ↩: done · ⎋: remove", "Ok tuşları: taşı, ⇧ ile hızlı · ↩: bitti · ⎋: sil")
+            : w("Arrow keys: move, ⇧ farther · ⌥ + arrow keys: resize · ↩: done · ⎋: remove", "Ok tuşları: taşı, ⇧ ile hızlı · ⌥ + ok tuşları: boyut · ↩: bitti · ⎋: sil")
+    }
+    static let writing = w("↩: move it into place · ⇧↩: new line · ⎋: remove", "↩: yerine taşı · ⇧↩: yeni satır · ⎋: sil")
+    static let writingSpoken = w("Type the text. Return ends it, then the arrow keys move it", "Yazıyı yaz. Return bitirir, sonra ok tuşları taşır")
+    static let another = w("Space: another one · ↩: copy and close", "Boşluk: bir tane daha · ↩: kopyala ve kapat")
+    static let drawingSpoken = w("Drawing on your capture. 1 to 6 choose a tool, Space puts its mark in the middle, Return copies, Escape cancels",
+                                 "Görüntünün üstüne çiziyorsun. 1'den 6'ya kadar tuşlar araç seçer, boşluk tuşu seçilenden bir tane ortaya yerleştirir, Return kopyalar, Escape vazgeçer")
+    static func holdSpoken(_ tool: Tool) -> String {
+        tool == .text ? w("The arrow keys move it, Return finishes it, Escape removes it", "Ok tuşları taşır, Return bitirir, Escape siler")
+            : w("In the middle. The arrow keys move it, with Option they resize it, Return finishes it, Escape removes it", "Ortada. Ok tuşları taşır, Option ile boyutunu değiştirir, Return bitirir, Escape siler")
+    }
+    static func marks(_ count: Int) -> String { w(Words.count(count, "mark", "marks"), "\(count) işaret") }
+    static let markDone = w("Done", "Tamam")
+    static let markRemoved = w("Removed", "Silindi")
+    static let undone = w("Undone", "Geri alındı")
+    static let redone = w("Redone", "Yinelendi")
     static let undo = w("Undo", "Geri Al")
     static let copy = w("Copy", "Kopyala")
     static let save = w("Save", "Kaydet")
@@ -161,6 +227,10 @@ enum L {
     static let resultSave = w("Save only", "Yalnız kaydet")
     static let previewStays = w("Preview stays for", "Önizleme süresi")
     static func seconds(_ count: Int) -> String { w("\(count) seconds", "\(count) saniye") }
+    static let magnifier = w("Magnifier", "Büyüteç")
+    static let magnifierShows = w("Show while selecting an area", "Alan seçerken göster")
+    static let magnifierHelp = w("Shows the exact pixel where the area ends. Release the mouse with ⇧ held to adjust it with the arrow keys.",
+                                 "Alanın tam hangi pikselde bittiğini gösterir. Fareyi ⇧ basılıyken bırakırsan alanı ok tuşlarıyla ayarlayabilirsin.")
     static let videoSound = w("Video sound", "Video sesi")
     static let soundOff = w("Off", "Kapalı")
     static let soundSystem = w("System audio", "Sistem sesi")
@@ -200,6 +270,8 @@ enum L {
     static let onlyCopied = w("Copied, but the file couldn't be saved", "Kopyalandı ama diske yazılamadı")
     static let copyFailed = w("Couldn't copy", "Kopyalanamadı")
     static let copyFailedDetail = w("The clipboard is unchanged. The file may have been moved or deleted.", "Pano değişmedi. Dosya taşınmış ya da silinmiş olabilir.")
+    static let recentGone = w("The last capture isn't there anymore", "Son çekim yerinde yok")
+    static let recentGoneDetail = w("The file may have been moved or deleted.", "Dosya taşınmış ya da silinmiş olabilir.")
     static let drawingFailed = w("The drawing couldn't be opened", "Çizim açılamadı")
     static let drawingNotWritten = w("The drawing couldn't be saved", "Çizim yazılamadı")
     static let drawingNotWrittenDetail = w("The disk may be full. Your drawing is still here: free up some space and try again, or press ⎋ to discard it.",

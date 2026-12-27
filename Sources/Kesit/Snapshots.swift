@@ -25,6 +25,43 @@ enum Snapshots {
         corner.showSelection(CGRect(x: 700, y: 0, width: 400, height: 300))
         save(corner, "03-secim-kose")
 
+        // Choosing with the keys: the crosshair, a corner just set, an area, and a window with its name.
+        func keyed(_ hint: String, clickTakesAll: Bool = false, magnifies: Bool = true, at place: CGPoint, _ keys: [(code: Int, flags: NSEvent.ModifierFlags)]) -> SelectionView {
+            let view = SelectionView(size: size, scale: 2, frozen: frozen, hint: hint, magnifies: magnifies)
+            view.clickTakesAll = clickTakesAll
+            view.pointer = { place }
+            for one in keys { if let event = AccessChecks.key(one.code, "", one.flags) { view.keyDown(with: event) } }
+            return view
+        }
+        let right: (Int, NSEvent.ModifierFlags) = (124, .option), down: (Int, NSEvent.ModifierFlags) = (125, .option), space: (Int, NSEvent.ModifierFlags) = (49, [])
+        save(keyed(L.hintCopy, at: CGPoint(x: 130, y: 480), [right]), "40-secim-tusla-nisan")
+        save(keyed(L.hintFilm, clickTakesAll: true, at: CGPoint(x: 930, y: 60), [right]), "41-secim-tusla-nisan-tanitim")
+        save(keyed(L.hintCopy, at: CGPoint(x: 180, y: 480), [space]), "42-secim-tusla-kose")
+        save(keyed(L.hintCopy, at: CGPoint(x: 180, y: 480), [space] + Array(repeating: right, count: 8) + Array(repeating: down, count: 5)), "43-secim-tusla-alan")
+        // The magnifier: with an edge that the keys have just moved, in every corner of the screen, on a display with fewer
+        // pixels, and turned off.
+        let one: (Int, NSEvent.ModifierFlags) = (124, []), back: (Int, NSEvent.ModifierFlags) = (126, [])
+        let made: [(Int, NSEvent.ModifierFlags)] = [space] + Array(repeating: right, count: 8) + Array(repeating: down, count: 5)
+        // From the window's red button to its right edge: something to tell the pixels by at both corners.
+        save(keyed(L.hintCopy, at: CGPoint(x: 198, y: 486), made + [one]), "51-buyutec-sag-kenar")
+        save(keyed(L.hintCopy, at: CGPoint(x: 198, y: 486), made + [back, space]), "52-buyutec-oteki-kose")
+        for (name, corner, end) in [("53-buyutec-sag-alt", CGPoint(x: 700, y: 300), CGPoint(x: 1100, y: 0)), ("54-buyutec-sol-ust", CGPoint(x: 400, y: 400), CGPoint(x: 0, y: 700)),
+                                    ("55-buyutec-sag-ust", CGPoint(x: 700, y: 300), CGPoint(x: 1097, y: 697)), ("56-buyutec-sol-alt", CGPoint(x: 400, y: 400), CGPoint(x: 2.5, y: 2))] {
+            let view = SelectionView(size: size, scale: 2, frozen: frozen, hint: L.hintCopy)
+            view.showSelection(Geometry.rect(from: corner, to: end), to: end)
+            save(view, name)
+        }
+        let plain = Self.desktop(size: size, scale: 1), low = SelectionView(size: size, scale: 1, frozen: Self.frozen(plain), hint: L.hintCopy)
+        low.showSelection(CGRect(x: 204, y: 340, width: 160, height: 90))
+        try? Self.drawn(low, scale: 1)?.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("57-buyutec-duz-ekran.png"))
+        let off = SelectionView(size: size, scale: 2, frozen: frozen, hint: L.hintCopy, magnifies: false)
+        off.showSelection(CGRect(x: 180, y: 220, width: 420, height: 260))
+        save(off, "58-buyutec-kapali")
+        save(keyed(L.hintCopy, magnifies: false, at: CGPoint(x: 180, y: 480), made + [one]), "59-buyutec-kapali-tusla")
+        let window = SelectionView(size: size, scale: 2, frozen: frozen, hint: L.hintWindow), sky = CGRect(x: 680, y: 260, width: 320, height: 260)
+        window.highlight(sky, label: L.takes(Words.pick("Garden: Weather", "Bahçe: Hava")), at: CGPoint(x: sky.minX, y: sky.maxY))
+        save(window, "44-pencere-tusla")
+
         // Previews.
         let part = Bitmap.crop(desktop, to: CGRect(x: 360, y: 440, width: 840, height: 520))!
         let file = URL(fileURLWithPath: "/tmp/Kesit.png")
@@ -84,6 +121,23 @@ enum Snapshots {
         chosen.show(tool: .pen, canUndo: false)
         _ = chosen.stops[2].becomeFirstResponder()
         save(chosen, "37-cubuk-klavye-secili", backdrop: .systemTeal)
+
+        // Marks put there with the keys, each with the line that says what they do next.
+        for (name, tool, origin) in [("45-cizim-tusla-kutu", Tool.box, CGPoint(x: 180, y: 220)), ("46-cizim-tusla-ok", .arrow, CGPoint(x: 180, y: 220)), ("47-cizim-tusla-bulanik", .blur, CGPoint(x: 180, y: 10)),
+                                     ("48-cizim-tusla-vurgu", .highlight, CGPoint(x: 180, y: 220))] {
+            let held = EditorView(size: size, image: part, scale: 2, origin: origin)
+            held.addToolbar()
+            held.canvas.tool = tool
+            held.canvas.place()
+            save(held, name, backdrop: NSColor(patternImage: NSImage(cgImage: desktop, size: size)))
+        }
+        for (name, tool) in [("49-cizim-tusla-once", Tool.highlight), ("50-cizim-tusla-kalem", .pen)] {
+            let next = EditorView(size: size, image: part, scale: 2, origin: CGPoint(x: 180, y: 220))
+            next.addToolbar()
+            next.canvas.tool = tool
+            next.canvas.guides = true
+            save(next, name, backdrop: NSColor(patternImage: NSImage(cgImage: desktop, size: size)))
+        }
 
         // A long text begun near the right edge, and what the drawing says when the disk is full.
         let written = EditorView(size: size, image: part, scale: 2, origin: CGPoint(x: 180, y: 220))
@@ -162,6 +216,10 @@ enum Snapshots {
 
     /// A view as it would look, without showing it.
     static func drawn(_ view: NSView, scale: CGFloat = 2, dark: Bool = false, backdrop: NSColor? = nil) -> NSBitmapImageRep? {
+        // Before they belong to a window: layers can only be in one place.
+        selections = [:]
+        takeSelections(in: view, scale: scale)
+        defer { selections = [:] }
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: view.frame.size), styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -187,6 +245,14 @@ enum Snapshots {
         return rep
     }
 
+    /// The frozen screen's surface and the magnifier are the graphics processor's work, and so are their pictures.
+    private static var selections: [ObjectIdentifier: CGImage] = [:]
+
+    private static func takeSelections(in view: NSView, scale: CGFloat) {
+        if let selection = view as? SelectionView, let layer = selection.layer { selections[ObjectIdentifier(selection)] = LayerPicture.take(layer, scale: scale) }
+        view.subviews.forEach { takeSelections(in: $0, scale: scale) }
+    }
+
     /// A window that is never shown has no finished layer tree, so each view is drawn in turn: its layer's own colors and
     /// picture, what it draws, then its subviews.
     private static func render(_ view: NSView, in context: NSGraphicsContext) {
@@ -195,12 +261,7 @@ enum Snapshots {
         cg.saveGState()
         defer { cg.restoreGState() }
         cg.setAlpha(view.alphaValue)
-        if let selection = view as? SelectionView {
-            // A layer can't draw a surface into a bitmap, so the frozen picture goes under the other layers here.
-            if let image = selection.pictureForPreview { cg.draw(image, in: view.bounds) }
-            view.layer?.render(in: cg)
-            return
-        }
+        if let picture = selections[ObjectIdentifier(view)] { return cg.draw(picture, in: view.bounds) }
         if view is NSControl || view is NSBox || !(view.wantsLayer || !view.subviews.isEmpty) {
             if let color = view.layer?.backgroundColor {
                 cg.addPath(CGPath(roundedRect: view.bounds, cornerWidth: view.layer?.cornerRadius ?? 0, cornerHeight: view.layer?.cornerRadius ?? 0, transform: nil))

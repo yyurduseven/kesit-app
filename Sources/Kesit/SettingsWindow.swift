@@ -114,6 +114,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
     private let result = NSPopUpButton()
     private let sound = NSPopUpButton()
     private let preview = NSPopUpButton()
+    private let magnifier = NSButton(checkboxWithTitle: L.magnifierShows, target: nil, action: nil)
     private let login = NSButton(checkboxWithTitle: L.launchAtLogin, target: nil, action: nil)
     private var fields: [ShortcutField] = []
 
@@ -138,6 +139,10 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         for (button, name) in [(result, L.fullAndWindow), (sound, L.videoSound), (preview, L.previewStays)] { button.setAccessibilityLabel(name) }
         login.target = self
         login.action = #selector(loginChanged)
+        magnifier.target = self
+        magnifier.action = #selector(magnifierChanged)
+        magnifier.setAccessibilityLabel("\(L.magnifier): \(L.magnifierShows)")
+        magnifier.setAccessibilityHelp(L.magnifierHelp)
 
         let grid = NSGridView()
         grid.rowSpacing = 10
@@ -153,6 +158,12 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         prefix.setAccessibilityLabel(L.fileName)
         prefixNote.textColor = Tone.quiet
         row(L.fileName, prefix, prefixNote)
+        row(L.magnifier, magnifier)
+        // VoiceOver has these words as the switch's own help.
+        let help = Self.note(L.magnifierHelp)
+        help.setAccessibilityElement(false)
+        help.cell?.setAccessibilityElement(false)
+        grid.addRow(with: [NSGridCell.emptyContentView, help]).topPadding = -6
         row(L.fullAndWindow, result)
         row(L.previewStays, preview)
         row(L.videoSound, sound)
@@ -231,6 +242,7 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
         preview.selectItem(at: AppSettings.previewChoices.firstIndex(of: AppSettings.previewSeconds) ?? 0)
         soundRow?.isHidden = !(AppSettings.sound == .microphone && Recorder.microphoneDenied)
         login.state = AppSettings.launchesAtLogin ? .on : .off
+        magnifier.state = AppSettings.magnifier ? .on : .off
         let allowed = Permissions.screenRecording
         permissionLabel.stringValue = allowed ? L.permissionOn : L.permissionOff
         permissionLabel.textColor = allowed ? .labelColor : Tone.warning
@@ -261,6 +273,8 @@ final class SettingsView: NSView, NSTextFieldDelegate, OwnWindowContent {
     }
 
     @objc private func resultChanged() { AppSettings.fullScreenResult = AppSettings.Result.allCases[result.indexOfSelectedItem] }
+
+    @objc private func magnifierChanged() { AppSettings.magnifier = magnifier.state == .on }
 
     @objc private func previewChanged() { AppSettings.previewSeconds = AppSettings.previewChoices[preview.indexOfSelectedItem] }
 

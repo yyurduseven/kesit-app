@@ -126,40 +126,6 @@ enum HeadlessCheck {
             // A window that isn't on screen has the number -1; this crashed once.
             try? await controller.engine.limit(to: [NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)])
             check(controller.engine.testWindows?.isEmpty == true, "ekranda olmayan pencere çökertmiyor")
-            // The selection's windows wait and are used again: nothing of one selection may be seen in the next.
-            let fresh = SelectionView(size: CGSize(width: 300, height: 200), scale: 2, frozen: frozen, hint: L.hintSave)
-            let used = SelectionView(size: CGSize(width: 300, height: 200), scale: 2)
-            used.begin(frozen: madeUpScreen(width: 600, height: 400), hint: L.hintCopy)
-            used.clickTakesAll = true
-            used.showSelection(CGRect(x: 40, y: 50, width: 120, height: 70))
-            let marked = Snapshots.drawn(used)?.tiffRepresentation
-            used.letGo()
-            check(used.pictureForPreview == nil && !used.clickTakesAll && used.selectsArea && used.onSelect == nil, "kullanılan seçim penceresi görüntüyü bırakıyor")
-            used.begin(frozen: frozen, hint: L.hintSave)
-            let again = Snapshots.drawn(used)?.tiffRepresentation
-            check(again != nil && again == Snapshots.drawn(fresh)?.tiffRepresentation && again != marked, "yeniden kullanılan seçim penceresi yenisiyle aynı görünüyor")
-            // Two drags one after the other in the same view, in a window that never shows; the second starts elsewhere.
-            let hidden = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
-            hidden.isReleasedWhenClosed = false
-            hidden.contentView = used
-            @MainActor func drag(_ from: CGPoint, _ to: CGPoint) -> CGRect? {
-                var chosen: CGRect?
-                used.onSelect = { chosen = $0 }
-                func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent? {
-                    NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: hidden.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
-                }
-                if let down = event(.leftMouseDown, from), let move = event(.leftMouseDragged, to), let up = event(.leftMouseUp, to) {
-                    used.mouseDown(with: down)
-                    used.mouseDragged(with: move)
-                    used.mouseUp(with: up)
-                }
-                return chosen
-            }
-            check(drag(CGPoint(x: 20, y: 30), CGPoint(x: 120, y: 90)) == CGRect(x: 20, y: 30, width: 100, height: 60), "hazır pencerede ilk sürükleme")
-            used.letGo()
-            used.begin(frozen: frozen, hint: L.hintCopy)
-            check(drag(CGPoint(x: 200, y: 150), CGPoint(x: 150, y: 100)) == CGRect(x: 150, y: 100, width: 50, height: 50), "aynı pencerede ikinci sürükleme kendi yerinden başlıyor")
-            hidden.contentView = nil
             Memory.releaseSoon()
             try? await Task.sleep(for: .seconds(2))
             let without = Double(Memory.footprint) / 1_048_576
@@ -170,9 +136,11 @@ enum HeadlessCheck {
             Memory.releaseSoon()
             try? await Task.sleep(for: .seconds(2))
             print(String(format: "not    bütün bunlardan sonra bellek %.1f MB", Double(Memory.footprint) / 1_048_576))
-            // Last: its controls live in a process of their own otherwise, and would count here.
+            // Last: their controls live in a process of their own otherwise, and the pictures of layers take a graphics processor
+            // that Kesit never asks for by itself. Both would count here.
+            reuseChecks(frozen)
             settingsChecks()
-            AccessChecks.run()
+            AccessChecks.run(controller: controller, menu: menu, folder: folder)
             AppSettings.usage.finish()
             check((try? Data(contentsOf: AppSettings.usage.url)) == counted, "sınama kullanıcının kullanım sayısına karışmıyor")
             controller.pasteboard.releaseGlobally()
@@ -470,6 +438,45 @@ enum HeadlessCheck {
     }
 
     /// The drawing's keys and pointer, in a window that never shows.
+    /// The selection's windows wait and are used again: nothing of one selection may be seen in the next.
+    private static func reuseChecks(_ frozen: FrozenScreen) {
+        let fresh = SelectionView(size: CGSize(width: 300, height: 200), scale: 2, frozen: frozen, hint: L.hintSave)
+        let used = SelectionView(size: CGSize(width: 300, height: 200), scale: 2)
+        used.begin(frozen: madeUpScreen(width: 600, height: 400), hint: L.hintCopy)
+        used.clickTakesAll = true
+        used.showSelection(CGRect(x: 40, y: 50, width: 120, height: 70))
+        let marked = Snapshots.drawn(used)?.tiffRepresentation
+        used.letGo()
+        check(used.pictureForPreview == nil && used.loupe.picture == nil && !used.clickTakesAll && used.selectsArea && used.onSelect == nil, "kullanılan seçim penceresi görüntüyü bırakıyor")
+        used.begin(frozen: frozen, hint: L.hintSave)
+        let again = Snapshots.drawn(used)?.tiffRepresentation
+        check(again != nil && again == Snapshots.drawn(fresh)?.tiffRepresentation && again != marked, "yeniden kullanılan seçim penceresi yenisiyle aynı görünüyor")
+        // Two drags one after the other in the same view, in a window that never shows; the second starts elsewhere.
+        let hidden = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: true)
+        hidden.isReleasedWhenClosed = false
+        hidden.contentView = used
+        func drag(_ from: CGPoint, _ to: CGPoint) -> CGRect? {
+            var chosen: CGRect?
+            used.onSelect = { chosen = $0 }
+            func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent? {
+                NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: hidden.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            }
+            if let down = event(.leftMouseDown, from), let move = event(.leftMouseDragged, to), let up = event(.leftMouseUp, to) {
+                used.mouseDown(with: down)
+                used.mouseDragged(with: move)
+                used.mouseUp(with: up)
+            }
+            return chosen
+        }
+        check(drag(CGPoint(x: 20, y: 30), CGPoint(x: 120, y: 90)) == CGRect(x: 20, y: 30, width: 100, height: 60), "hazır pencerede ilk sürükleme")
+        used.letGo()
+        used.begin(frozen: frozen, hint: L.hintCopy)
+        check(drag(CGPoint(x: 200, y: 150), CGPoint(x: 150, y: 100)) == CGRect(x: 150, y: 100, width: 50, height: 50), "aynı pencerede ikinci sürükleme kendi yerinden başlıyor")
+        hidden.contentView = nil
+        used.letGo()
+        fresh.letGo()
+    }
+
     private static func drawingChecks() {
         guard let picture = Snapshots.desktop(size: CGSize(width: 400, height: 260), scale: 1) as CGImage? else { return }
         let view = EditorView(size: CGSize(width: 800, height: 600), image: picture, scale: 1, origin: CGPoint(x: 200, y: 200)), canvas = view.canvas
@@ -489,9 +496,8 @@ enum HeadlessCheck {
             }
         }
         func key(_ code: UInt16, _ text: String, _ flags: NSEvent.ModifierFlags = [], repeats: Bool = false) {
-            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                                               characters: text, charactersIgnoringModifiers: text, isARepeat: repeats, keyCode: code) else { return }
-            if flags.isEmpty { view.keyDown(with: event) } else { _ = view.performKeyEquivalent(with: event) }
+            guard !flags.isEmpty else { return AccessChecks.press(Int(code), text, repeats: repeats) { view } }
+            if let event = AccessChecks.key(Int(code), text, flags) { _ = view.performKeyEquivalent(with: event) }
         }
         let clear = canvas.flattened()?.dataProvider?.data as Data?
         canvas.tool = .box
@@ -539,7 +545,7 @@ enum HeadlessCheck {
     }
 
     /// Every pixel tells where it is.
-    private static func madeUpScreen(width: Int, height: Int) -> FrozenScreen? {
+    static func madeUpScreen(width: Int, height: Int) -> FrozenScreen? {
         var made: CVPixelBuffer?
         CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &made)
         guard let buffer = made, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess, let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }

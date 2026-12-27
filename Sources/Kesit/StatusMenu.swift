@@ -9,6 +9,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onStop: (() -> Void)?
     var onSettings: (() -> Void)?
     var onRecent: ((Capture) -> Void)?
+    /// To draw on the last capture, or to watch it if it is a video.
+    var onOpenRecent: ((Capture) -> Void)?
     /// The person wants the captures that couldn't be saved to be saved now.
     var onSaveWaiting: (() -> Void)?
 
@@ -184,6 +186,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             }
             menu.addItem(strip)
         }
+        // An item like the others: the arrow keys pass over the pictures, and the preview goes before the keys get to it.
+        last = recents.first
+        if let last {
+            let isVideo = last.kind == .video
+            add(isVideo ? L.openLastVideo : L.drawOnLast, #selector(openRecent), symbol: isVideo ? "play.rectangle" : "pencil.tip.crop.circle", to: menu)
+        }
         if waiting > 0 {
             let item = add(L.waiting(waiting), #selector(saveWaiting), symbol: "exclamationmark.triangle.fill", to: menu)
             item.image = item.image?.withSymbolConfiguration(.init(paletteColors: [Tone.warning]))
@@ -222,7 +230,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if let action = Action(rawValue: UInt32(sender.tag)) { onAction?(action) }
     }
 
-    @objc private func grant() { _ = Permissions.requireScreenRecording() }
+    /// The newest capture when the menu opened.
+    private var last: Capture?
+    @objc private func openRecent() { if let last { onOpenRecent?(last) } }
+
+    @objc private func grant(){ _ = Permissions.requireScreenRecording() }
     @objc private func settings() { onSettings?() }
     @objc private func saveWaiting() { onSaveWaiting?() }
     @objc private func quit() { NSApp.terminate(nil) }

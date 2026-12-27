@@ -120,7 +120,7 @@ final class CaptureController {
             selectArea(L.hintText, asked: asked) { [weak self] in self?.takeText($0) }
         case .film:
             guard FilmProcess.app != nil else { return fail(L.filmFailed, nil) }
-            selectArea(L.hintFilm, clickTakesAll: true, asked: asked) { [weak self] chosen in
+            selectArea(L.hintFilm, clickTakesAll: true, isEven: true, asked: asked) { [weak self] chosen in
                 self?.isBusy = true
                 Task {
                     let isRoom = await self?.hasRoom() == true
@@ -128,7 +128,7 @@ final class CaptureController {
                     if isRoom { self?.recordFilm(chosen.screen, rect: chosen.rect) }
                 }
             }
-        case .videoArea: selectArea(L.hintVideo, asked: asked) { [weak self] in self?.record($0.screen, rect: $0.rect) }
+        case .videoArea: selectArea(L.hintVideo, isEven: true, asked: asked) { [weak self] in self?.record($0.screen, rect: $0.rect) }
         case .videoFull: if let screen = NSScreen.underPointer { record(screen, rect: nil) }
         case .fullScreen: takeFullScreen()
         case .window: selectWindow()
@@ -145,8 +145,8 @@ final class CaptureController {
 
     /// The screen under the pointer freezes first and by itself: with several at once, each waits for the others inside
     /// macOS, and the one the person looks at came after 200 ms or more. The rest follow side by side.
-    private func selectArea(_ hint: String, clickTakesAll: Bool = false, asked: ContinuousClock.Instant, then: @escaping (Selected) -> Void) {
-        let overlay = SelectionOverlay(mode: .area(hint: hint, clickTakesAll: clickTakesAll)) { [weak self] outcome in
+    private func selectArea(_ hint: String, clickTakesAll: Bool = false, isEven: Bool = false, asked: ContinuousClock.Instant, then: @escaping (Selected) -> Void) {
+        let overlay = SelectionOverlay(mode: .area(hint: hint, clickTakesAll: clickTakesAll, isEven: isEven)) { [weak self] outcome in
             self?.overlay = nil
             if case let .area(screen, rect, frozen) = outcome { then(Selected(screen: screen, rect: rect, frozen: frozen)) }
             // Not taken by now: the choice was given up.
@@ -487,6 +487,23 @@ final class CaptureController {
         }
     }
 
+    /// The menu's item under the last captures: what a click on the preview does, for as long as the capture is there.
+    func openRecent(_ capture: Capture) {
+        let capture = newest(capture)
+        guard overlay == nil, editor == nil, !isBusy, NSApp.modalWindow == nil else { return NSSound.beep() }
+        // The menu shows what was there when it opened; the file may have gone since.
+        guard let file = capture.file, FileManager.default.fileExists(atPath: file.path) else { return fail(L.recentGone, nil, detail: L.recentGoneDetail) }
+        switch capture.kind {
+        case .image: if let screen = NSScreen.underPointer { draw(on: capture, screen: screen, origin: nil) }
+        case .video: open(file)
+        }
+        // After the drawing, which may be the one this preview has made ready.
+        preview.dismiss()
+    }
+
+    /// The checks see where it would have led.
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
     /// `origin` is where the picture was on its screen; the drawing opens there.
     private func showPreview(of capture: Capture, file: URL, picture: CGImage?, title: String, note: String? = nil, screen: NSScreen, origin: CGPoint? = nil) {
         guard showsPreview else { return }
@@ -496,7 +513,7 @@ final class CaptureController {
         }, onGone: { [weak self] in self?.dropPrepared() }, onText: isVideo ? nil : { [weak self] in
             Task { await self?.copyText(of: .file(file), screen: screen) }
         }, onClick: { [weak self] in
-            if isVideo { NSWorkspace.shared.open(file) } else { self?.draw(on: capture, screen: screen, origin: origin) }
+            if isVideo { self?.open(file) } else { self?.draw(on: capture, screen: screen, origin: origin) }
         })
     }
 

@@ -98,7 +98,14 @@ enum Scenes {
         if let select = scene.select {
             let hints = ["copy": L.hintCopy, "save": L.hintSave, "text": L.hintText, "video": L.hintVideo, "film": L.hintFilm]
             let view = SelectionView(size: size, scale: scale, frozen: frozen, hint: hints[select.hint] ?? "")
-            if let area = select.rect { view.showSelection(rect(area)) } else if let pointer = select.pointer { view.pointerMoved(to: point(pointer), inside: true) }
+            if var area = select.rect.map(rect) {
+                if ["video", "film"].contains(select.hint) {
+                    // As the selection for a video does it, from the upper left corner.
+                    let end = Geometry.evened(CGPoint(x: area.maxX, y: area.minY), from: CGPoint(x: area.minX, y: area.maxY), scale: scale)
+                    area = Geometry.rect(from: CGPoint(x: area.minX, y: area.maxY), to: end)
+                }
+                view.showSelection(area)
+            } else if let pointer = select.pointer { view.pointerMoved(to: point(pointer), inside: true) }
             all.addSubview(view)
         }
         if let drawing = scene.draw, let picture = part(rect(drawing.area)) {

@@ -19,7 +19,8 @@ enum AppSettings {
 
     enum Sound: String, CaseIterable { case off, system, microphone }
 
-    private static var defaults: UserDefaults { .standard }
+    /// The headless check puts others here while it turns something on and off: never the person's.
+    static var defaults = UserDefaults.standard
 
     /// Picks up what the Settings window, a process of its own, has just written.
     static func reread() { CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication) }
@@ -48,6 +49,12 @@ enum AppSettings {
     static var previewSeconds: Int {
         get { previewChoices.first { $0 == defaults.integer(forKey: "previewSeconds") } ?? previewChoices[0] }
         set { defaults.set(newValue, forKey: "previewSeconds") }
+    }
+
+    /// Whether the magnifier stands beside the pointer while an area is chosen. On until somebody turns it off.
+    static var magnifier: Bool {
+        get { defaults.object(forKey: "magnifier") == nil || defaults.bool(forKey: "magnifier") }
+        set { defaults.set(newValue, forKey: "magnifier") }
     }
 
     /// The person's shortcuts by action; an action without an entry has its default.

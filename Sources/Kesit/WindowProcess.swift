@@ -169,13 +169,17 @@ enum WindowChild {
             HelperProcess.end(endings.first { $0.value == ending }?.key ?? 1)
         }
         self.editor = editor
-        editor.onChange = { if editor.isReady { say("cizim \(editor.markCount) \(editor.hasKeyboard ? 1 : 0)") } }
+        var isOpen = false
+        func tell() { say("cizim \(editor.markCount) \(editor.hasKeyboard ? 1 : 0)") }
+        editor.onChange = { if editor.isReady { tell() } }
+        editor.onKeyboard = { if isOpen { tell() } }
         func show() {
             editor.show()
             Task {
                 // The first word goes out when a click or a key would really land here, not when the window was asked for.
                 for _ in 0..<500 where !editor.isReady { try? await Task.sleep(for: .milliseconds(10)) }
-                say("cizim \(editor.markCount) \(editor.hasKeyboard ? 1 : 0)")
+                tell()
+                isOpen = true
                 editor.prepare()
             }
         }
